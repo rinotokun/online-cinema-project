@@ -1,16 +1,29 @@
+import os
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class BaseAppSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
     BASE_DIR: Path = Path(__file__).parent.parent
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore"
+    PATH_TO_EMAIL_TEMPLATES_DIR: str = str(
+        BASE_DIR / "notifications" / "templates"
     )
+    ACTIVATION_EMAIL_TEMPLATE_NAME: str = "activation_request.html"
+
+    EMAIL_HOST: str = os.getenv("EMAIL_HOST", "host")
+    EMAIL_PORT: int = int(os.getenv("EMAIL_PORT", 25))
+    EMAIL_HOST_USER: str = os.getenv("EMAIL_HOST_USER", "testuser")
+    EMAIL_HOST_PASSWORD: str = os.getenv(
+        "EMAIL_HOST_PASSWORD", "test_password"
+    )
+    EMAIL_USE_TLS: bool = os.getenv("EMAIL_USE_TLS", "False").lower() == "true"
 
 
 class Settings(BaseAppSettings):
