@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,3 +19,7 @@ class Settings(BaseAppSettings):
     POSTGRES_HOST: str
     POSTGRES_DB_PORT: int
     POSTGRES_DB: str
+
+
+class TestingSettings(BaseAppSettings):
+    PATH_TO_DB: str = ":memory:"
