@@ -10,6 +10,7 @@ from database.models.accounts import (
     RefreshTokenModel,
     UserProfileModel
 )
+from database.validators import accounts as accounts_validators
 
 environment = os.getenv("ENVIRONMENT", "developing")
 
