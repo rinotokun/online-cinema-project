@@ -33,3 +33,16 @@ class UserRegistrationResponseSchema(BaseModel):
     model_config = {
         "from_attributes": True
     }
+
+
+class UserActivationRequestSchema(BaseModel):
+    email: EmailStr
+    token: str
+
+
+class ResendActivationRequest(BaseModel):
+    email: EmailStr
+
+
+class MessageResponseSchema(BaseModel):
+    message: str

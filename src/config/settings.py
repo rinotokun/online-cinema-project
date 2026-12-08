@@ -10,12 +10,14 @@ class BaseAppSettings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
+    BASE_APP_URL: str = "http://127.0.0.1:8000"
     BASE_DIR: Path = Path(__file__).parent.parent
 
     PATH_TO_EMAIL_TEMPLATES_DIR: str = str(
         BASE_DIR / "notifications" / "templates"
     )
     ACTIVATION_EMAIL_TEMPLATE_NAME: str = "activation_request.html"
+    ACTIVATION_COMPLETE_EMAIL_TEMPLATE_NAME: str = "activation_complete.html"
 
     EMAIL_HOST: str = os.getenv("EMAIL_HOST", "host")
     EMAIL_PORT: int = int(os.getenv("EMAIL_PORT", 25))
