@@ -7,6 +7,7 @@ from jwt import ExpiredSignatureError, PyJWTError
 
 from exceptions import TokenExpiredError, InvalidTokenError
 from security.interfaces import JWTAuthManagerInterface
+from security.utils import generate_secure_token
 
 
 class JWTAuthManager(JWTAuthManagerInterface):
@@ -26,7 +27,8 @@ class JWTAuthManager(JWTAuthManagerInterface):
     ) -> str:
         to_encode = data.copy()
         expire = datetime.now(timezone.utc) + expires_delta
-        to_encode.update({"exp": expire})
+        jti = generate_secure_token()
+        to_encode.update({"exp": expire, "jti": jti})
         return jwt.encode(to_encode, secret_key, algorithm=self._algorithm)
 
     def create_access_token(
