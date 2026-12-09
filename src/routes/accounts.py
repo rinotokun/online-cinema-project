@@ -12,6 +12,7 @@ from config import (
     get_accounts_email_notificator,
     get_settings,
     BaseAppSettings,
+    get_jwt_auth_manager,
 )
 from database import (
     get_db,
@@ -19,7 +20,9 @@ from database import (
     UserGroupModel,
     UserGroupEnum,
     ActivationTokenModel,
+    RefreshTokenModel,
 )
+from exceptions import BaseSecurityError
 from notifications import EmailSenderInterface
 from schemas import (
     UserRegistrationRequestSchema,
@@ -27,7 +30,14 @@ from schemas import (
     UserActivationRequestSchema,
     MessageResponseSchema,
     ResendActivationRequest,
+    UserLoginResponseSchema,
+    UserLoginRequestSchema,
+    TokenRefreshRequestSchema,
+    TokenRefreshResponseSchema,
+    CurrentUserResponseSchema
 )
+from security.http import get_current_user
+from security.interfaces import JWTAuthManagerInterface
 
 router = APIRouter()
 
@@ -170,7 +180,9 @@ async def register_user(
 )
 async def activate_account(
     activation_data: UserActivationRequestSchema,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[BaseAppSettings, Depends(get_settings)],
     email_sender: Annotated[
         EmailSenderInterface, Depends(get_accounts_email_notificator)
     ],
@@ -212,10 +224,11 @@ async def activate_account(
     await db.delete(token_record)
     await db.commit()
 
-    login_link = "http://127.0.0.1/accounts/login/"
+    login_link = request.app.url_path_for("login_user")
 
     await email_sender.send_activation_complete_email(
-        str(activation_data.email), login_link
+        str(activation_data.email),
+        login_link.make_absolute_url(settings.BASE_APP_URL)
     )
 
     return MessageResponseSchema(
@@ -298,3 +311,277 @@ async def resend_activate_account_token(
             "an email with instructions."
         )
     )
+
+
+@router.post(
+    "/login/",
+    response_model=UserLoginResponseSchema,
+    summary="User Login",
+    description="Authenticate a user and return access and refresh tokens.",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {
+            "description": "Unauthorized - Invalid email or password.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "Invalid email or password."
+                    }
+                }
+            },
+        },
+        403: {
+            "description": "Forbidden - User account is not activated.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "User account is not activated."
+                    }
+                }
+            },
+        },
+        500: {
+            "description": (
+                "Internal Server Error - An error "
+                "occurred while processing the request."
+            ),
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": (
+                            "An error occurred while processing the request."
+                        )
+                    }
+                }
+            },
+        },
+    },
+)
+async def login_user(
+    login_data: UserLoginRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[BaseAppSettings, Depends(get_settings)],
+    jwt_manager: Annotated[
+        JWTAuthManagerInterface,
+        Depends(get_jwt_auth_manager)
+    ]
+) -> UserLoginResponseSchema:
+    stmt = select(UserModel).filter_by(email=login_data.email)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+
+    if not user or not user.verify_password(login_data.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is not activated.",
+        )
+
+    jwt_refresh_token = jwt_manager.create_refresh_token({"user_id": user.id})
+
+    try:
+        refresh_token = RefreshTokenModel.create(
+            user_id=user.id,
+            days_valid=settings.LOGIN_TIME_DAYS,
+            token=jwt_refresh_token
+        )
+        db.add(refresh_token)
+        await db.flush()
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while processing the request.",
+        ) from error
+
+    jwt_access_token = jwt_manager.create_access_token({"user_id": user.id})
+    return UserLoginResponseSchema(
+        access_token=jwt_access_token,
+        refresh_token=jwt_refresh_token,
+    )
+
+
+@router.post(
+    "/refresh/",
+    response_model=TokenRefreshResponseSchema,
+    summary="Refresh Access Token",
+    description="Refresh the access token using a valid refresh token.",
+    status_code=status.HTTP_200_OK,
+    responses={
+        400: {
+            "description": (
+                "Bad Request - The provided refresh "
+                "token is invalid or expired."
+            ),
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "Token has expired."
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "Unauthorized - Refresh token not found.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "Refresh token not found."
+                    }
+                }
+            },
+        },
+        404: {
+            "description": (
+                "Not Found - The user associated "
+                "with the token does not exist."
+            ),
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "User not found."
+                    }
+                }
+            },
+        },
+    },
+)
+async def refresh_access_token(
+    token_data: TokenRefreshRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    jwt_manager: Annotated[
+        JWTAuthManagerInterface,
+        Depends(get_jwt_auth_manager)
+    ],
+) -> TokenRefreshResponseSchema:
+    try:
+        decoded_token = jwt_manager.decode_refresh_token(
+            token_data.refresh_token
+        )
+        user_id = decoded_token.get("user_id")
+    except BaseSecurityError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
+
+    stmt = select(RefreshTokenModel).filter_by(token=token_data.refresh_token)
+    result = await db.execute(stmt)
+    refresh_token_record = result.scalars().first()
+    if not refresh_token_record:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token not found.",
+        )
+
+    stmt = select(UserModel).filter_by(id=user_id)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found.",
+        )
+
+    new_access_token = jwt_manager.create_access_token({"user_id": user_id})
+
+    return TokenRefreshResponseSchema(access_token=new_access_token)
+
+
+@router.get(
+    "/me/",
+    response_model=CurrentUserResponseSchema,
+    summary="Get Current User",
+    description=(
+        "Retrieves details of the currently authenticated active user "
+        "based on the provided access token."
+    ),
+    status_code=status.HTTP_200_OK,
+    responses={
+        401: {
+            "description": (
+                "Unauthorized – The access token is invalid, expired, "
+                "or missing, or the user does not exist or is inactive."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "invalid_token": {
+                            "summary": "Invalid or Expired Token",
+                            "value": {
+                                "detail": "Invalid or expired access token."
+                            },
+                        },
+                        "failed_credentials": {
+                            "summary": "Failed to Confirm Credentials",
+                            "value": {
+                                "detail": "Failed to confirm credentials."
+                            },
+                        },
+                    }
+                }
+            },
+        },
+    },
+)
+async def get_user_info(
+    current_user: Annotated[UserModel, Depends(get_current_user)]
+) -> CurrentUserResponseSchema:
+    return CurrentUserResponseSchema.model_validate(current_user)
+
+
+@router.post(
+    "/logout/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Logout User",
+    description=(
+        "Validates the provided refresh token and revokes it by deleting "
+        "the corresponding token record from the database."
+    ),
+    responses={
+        400: {
+            "description": (
+                "Bad Request – The refresh token is invalid, expired, "
+                "or otherwise fails security verification."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "invalid_refresh_token": {
+                            "summary": "Invalid or Expired Refresh Token",
+                            "value": {
+                                "detail": "Invalid or expired refresh token."
+                            },
+                        },
+                    }
+                }
+            },
+        },
+    },
+)
+async def logout_user(
+    token_data: TokenRefreshRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    jwt_manager: Annotated[
+        JWTAuthManagerInterface,
+        Depends(get_jwt_auth_manager)
+    ],
+) -> None:
+    try:
+        jwt_manager.verify_refresh_token_or_raise(token_data.refresh_token)
+    except BaseSecurityError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
+
+    await db.execute(
+        delete(RefreshTokenModel).filter_by(token=token_data.refresh_token)
+    )
+    await db.commit()

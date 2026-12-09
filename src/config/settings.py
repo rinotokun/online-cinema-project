@@ -19,6 +19,8 @@ class BaseAppSettings(BaseSettings):
     ACTIVATION_EMAIL_TEMPLATE_NAME: str = "activation_request.html"
     ACTIVATION_COMPLETE_EMAIL_TEMPLATE_NAME: str = "activation_complete.html"
 
+    LOGIN_TIME_DAYS: int = 7
+
     EMAIL_HOST: str = os.getenv("EMAIL_HOST", "host")
     EMAIL_PORT: int = int(os.getenv("EMAIL_PORT", 25))
     EMAIL_HOST_USER: str = os.getenv("EMAIL_HOST_USER", "testuser")
@@ -35,6 +37,13 @@ class Settings(BaseAppSettings):
     POSTGRES_DB_PORT: int
     POSTGRES_DB: str
 
+    SECRET_KEY_ACCESS: str
+    SECRET_KEY_REFRESH: str
+    JWT_SIGNING_ALGORITHM: str
+
 
 class TestingSettings(BaseAppSettings):
     PATH_TO_DB: str = ":memory:"
+    SECRET_KEY_ACCESS: str = "SECRET_KEY_ACCESS"
+    SECRET_KEY_REFRESH: str = "SECRET_KEY_REFRESH"
+    JWT_SIGNING_ALGORITHM: str = "HS256"
