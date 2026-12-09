@@ -1,6 +1,6 @@
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, field_validator, Field, AliasPath
 
-from database import accounts_validators
+from database import accounts_validators, UserGroupEnum
 
 
 class BaseEmailPasswordSchema(BaseModel):
@@ -46,3 +46,32 @@ class ResendActivationRequest(BaseModel):
 
 class MessageResponseSchema(BaseModel):
     message: str
+
+
+class UserLoginRequestSchema(BaseModel):
+    email: EmailStr
+    password: str
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class UserLoginResponseSchema(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
+class TokenRefreshRequestSchema(BaseModel):
+    refresh_token: str
+
+
+class TokenRefreshResponseSchema(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class CurrentUserResponseSchema(UserRegistrationResponseSchema):
+    group: UserGroupEnum = Field(validation_alias=AliasPath("group", "name"))
