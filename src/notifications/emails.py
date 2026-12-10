@@ -21,6 +21,8 @@ class EmailSender(EmailSenderInterface):
         template_dir: str,
         activation_email_template_name: str,
         activation_complete_email_template_name: str,
+        password_email_template_name: str,
+        password_complete_email_template_name: str,
     ) -> None:
         self._hostname = hostname
         self._port = port
@@ -30,6 +32,10 @@ class EmailSender(EmailSenderInterface):
         self._activation_email_template_name = activation_email_template_name
         self._activation_complete_email_template_name = (
             activation_complete_email_template_name
+        )
+        self._password_email_template_name = password_email_template_name
+        self._password_complete_email_template_name = (
+            password_complete_email_template_name
         )
 
         self._env = Environment(loader=FileSystemLoader(template_dir))
@@ -84,4 +90,26 @@ class EmailSender(EmailSenderInterface):
         )
         html_content = template.render(email=email, login_link=login_link)
         subject = "Account Activated Successfully"
+        await self._send_email(email, subject, html_content)
+
+    async def send_password_reset_email(
+        self,
+        email: str,
+        reset_link: str
+    ) -> None:
+        template = self._env.get_template(self._password_email_template_name)
+        html_content = template.render(email=email, reset_link=reset_link)
+        subject = "Password Reset Request"
+        await self._send_email(email, subject, html_content)
+
+    async def send_password_reset_complete_email(
+        self,
+        email: str,
+        login_link: str
+    ) -> None:
+        template = self._env.get_template(
+            self._password_complete_email_template_name
+        )
+        html_content = template.render(email=email, login_link=login_link)
+        subject = "Your Password Has Been Successfully Reset"
         await self._send_email(email, subject, html_content)

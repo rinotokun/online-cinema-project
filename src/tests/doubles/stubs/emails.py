@@ -30,3 +30,31 @@ class StubEmailSender(EmailSenderInterface):
             login_link (str): The login link to include in the email.
         """
         return None
+
+    async def send_password_reset_email(
+        self,
+        email: str,
+        reset_link: str
+    ) -> None:
+        """
+        Stub implementation for sending a password reset email.
+
+        Args:
+            email (str): The recipient's email address.
+            reset_link (str): The password reset link to include in the email.
+        """
+        return None
+
+    async def send_password_reset_complete_email(
+        self,
+        email: str,
+        login_link: str
+    ) -> None:
+        """
+        Stub implementation for sending a password reset complete email.
+
+        Args:
+            email (str): The recipient's email address.
+            login_link (str): The login link to include in the email.
+        """
+        return None
