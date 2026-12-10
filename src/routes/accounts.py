@@ -21,6 +21,7 @@ from database import (
     UserGroupEnum,
     ActivationTokenModel,
     RefreshTokenModel,
+    PasswordResetTokenModel
 )
 from exceptions import BaseSecurityError
 from notifications import EmailSenderInterface
@@ -34,7 +35,10 @@ from schemas import (
     UserLoginRequestSchema,
     TokenRefreshRequestSchema,
     TokenRefreshResponseSchema,
-    CurrentUserResponseSchema
+    CurrentUserResponseSchema,
+    PasswordResetRequestSchema,
+    PasswordResetCompleteRequestSchema,
+    ChangePasswordRequest,
 )
 from security.http import get_current_user
 from security.interfaces import JWTAuthManagerInterface
@@ -314,6 +318,188 @@ async def resend_activate_account_token(
 
 
 @router.post(
+    "/password-reset/request/",
+    response_model=MessageResponseSchema,
+    summary="Request Password Reset Token",
+    description=(
+            "Allows a user to request a password reset "
+            "token. If the user exists and is active, "
+            "a new token will be generated and any existing "
+            "tokens will be invalidated."
+    ),
+    status_code=status.HTTP_200_OK,
+)
+async def request_password_reset_token(
+    data: PasswordResetRequestSchema,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    email_sender: Annotated[
+        EmailSenderInterface,
+        Depends(get_accounts_email_notificator)
+    ],
+    settings: Annotated[BaseAppSettings, Depends(get_settings)]
+) -> MessageResponseSchema:
+    stmt = select(UserModel).filter_by(email=data.email)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+
+    if not user or not user.is_active:
+        return MessageResponseSchema(
+            message=(
+                "If you are registered, you will "
+                "receive an email with instructions."
+            )
+        )
+
+    await db.execute(
+        delete(PasswordResetTokenModel)
+        .where(PasswordResetTokenModel.user_id == user.id)
+    )
+
+    reset_token = PasswordResetTokenModel(user_id=cast(int, user.id))
+    db.add(reset_token)
+    await db.commit()
+
+    password_reset_complete_link = request.app.url_path_for("reset_password")
+    password_reset_complete_link = (
+        password_reset_complete_link.make_absolute_url(settings.BASE_APP_URL)
+        .include_query_params(
+            token=reset_token.token,
+            email=user.email
+        )
+    )
+
+    await email_sender.send_password_reset_email(
+        str(data.email),
+        password_reset_complete_link
+    )
+
+    return MessageResponseSchema(
+        message=(
+            "If you are registered, you will "
+            "receive an email with instructions."
+        )
+    )
+
+
+@router.post(
+    "/reset-password/complete/",
+    response_model=MessageResponseSchema,
+    summary="Reset User Password",
+    description="Reset a user's password if a valid token is provided.",
+    status_code=status.HTTP_200_OK,
+    responses={
+        400: {
+            "description": (
+                "Bad Request - The provided email or token is invalid, "
+                "the token has expired, or the user account is not active."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "invalid_email_or_token": {
+                            "summary": "Invalid Email or Token",
+                            "value": {
+                                "detail": "Invalid email or token."
+                            }
+                        },
+                        "expired_token": {
+                            "summary": "Expired Token",
+                            "value": {
+                                "detail": "Invalid email or token."
+                            }
+                        }
+                    }
+                }
+            },
+        },
+        500: {
+            "description": (
+                "Internal Server Error - An error occurred "
+                "while resetting the password."
+            ),
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": (
+                            "An error occurred while resetting the password."
+                        )
+                    }
+                }
+            },
+        },
+    },
+)
+async def reset_password(
+    data: PasswordResetCompleteRequestSchema,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    email_sender: Annotated[
+        EmailSenderInterface,
+        Depends(get_accounts_email_notificator)
+    ],
+    settings: Annotated[BaseAppSettings, Depends(get_settings)]
+) -> MessageResponseSchema:
+    stmt = select(UserModel).filter_by(email=data.email)
+    result = await db.execute(stmt)
+    user = result.scalars().first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid email or token."
+        )
+
+    stmt = select(PasswordResetTokenModel).filter_by(user_id=user.id)
+    result = await db.execute(stmt)
+    token_record = result.scalars().first()
+
+    if not token_record or token_record.token != data.token:
+        if token_record:
+            await db.run_sync(lambda s: s.delete(token_record))
+            await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid email or token."
+        )
+
+    expires_at = (
+        cast(datetime, token_record.expires_at)
+        .replace(tzinfo=timezone.utc)
+    )
+    if expires_at < datetime.now(timezone.utc):
+        await db.run_sync(lambda s: s.delete(token_record))
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid email or token."
+        )
+
+    try:
+        user.password = data.password
+        await db.run_sync(lambda s: s.delete(token_record))
+        await db.execute(
+            delete(RefreshTokenModel)
+            .where(RefreshTokenModel.user_id == user.id)
+        )
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while resetting the password."
+        ) from error
+
+    login_link = request.app.url_path_for("login_user")
+
+    await email_sender.send_password_reset_complete_email(
+        str(data.email),
+        login_link.make_absolute_url(settings.BASE_APP_URL)
+    )
+
+    return MessageResponseSchema(message="Password reset successfully.")
+
+
+@router.post(
     "/login/",
     response_model=UserLoginResponseSchema,
     summary="User Login",
@@ -585,3 +771,81 @@ async def logout_user(
         delete(RefreshTokenModel).filter_by(token=token_data.refresh_token)
     )
     await db.commit()
+
+
+@router.post(
+    "/change-password/",
+    response_model=MessageResponseSchema,
+    summary="Change Password",
+    description=(
+        "Changes the authenticated user's password after verifying "
+        "the current password, and revokes all existing refresh tokens "
+        "for the user."
+    ),
+    responses={
+        400: {
+            "description": (
+                "Bad Request – The provided current password does not match."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "password_mismatch": {
+                            "summary": "Old Password Mismatch",
+                            "value": {
+                                "detail": "Old password does not match"
+                            },
+                        },
+                    }
+                }
+            },
+        },
+        500: {
+            "description": (
+                "Internal Server Error – Failed to update the password "
+                "in the database."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Database Error",
+                            "value": {
+                                "detail": (
+                                    "An error occurred while changing "
+                                    "the password."
+                                )
+                            },
+                        },
+                    }
+                }
+            },
+        },
+    },
+)
+async def change_password(
+    change_data: ChangePasswordRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel, Depends(get_current_user)]
+) -> MessageResponseSchema:
+    if not current_user.verify_password(change_data.old_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Old password does not match",
+        )
+
+    try:
+        current_user.password = change_data.new_password
+        await db.execute(
+            delete(RefreshTokenModel)
+            .where(RefreshTokenModel.user_id == current_user.id)
+        )
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while changing the password."
+        ) from error
+
+    return MessageResponseSchema(message="Password changed successfully.")

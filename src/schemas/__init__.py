@@ -8,5 +8,8 @@ from schemas.accounts import (
     UserLoginRequestSchema,
     TokenRefreshRequestSchema,
     TokenRefreshResponseSchema,
-    CurrentUserResponseSchema
+    CurrentUserResponseSchema,
+    PasswordResetRequestSchema,
+    PasswordResetCompleteRequestSchema,
+    ChangePasswordRequest,
 )
