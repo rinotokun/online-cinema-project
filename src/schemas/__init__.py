@@ -11,4 +11,5 @@ from schemas.accounts import (
     CurrentUserResponseSchema,
     PasswordResetRequestSchema,
     PasswordResetCompleteRequestSchema,
+    ChangePasswordRequest,
 )
