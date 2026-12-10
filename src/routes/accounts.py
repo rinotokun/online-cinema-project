@@ -38,6 +38,7 @@ from schemas import (
     CurrentUserResponseSchema,
     PasswordResetRequestSchema,
     PasswordResetCompleteRequestSchema,
+    ChangePasswordRequest,
 )
 from security.http import get_current_user
 from security.interfaces import JWTAuthManagerInterface
@@ -476,6 +477,10 @@ async def reset_password(
     try:
         user.password = data.password
         await db.run_sync(lambda s: s.delete(token_record))
+        await db.execute(
+            delete(RefreshTokenModel)
+            .where(RefreshTokenModel.user_id == user.id)
+        )
         await db.commit()
     except SQLAlchemyError as error:
         await db.rollback()
@@ -766,3 +771,81 @@ async def logout_user(
         delete(RefreshTokenModel).filter_by(token=token_data.refresh_token)
     )
     await db.commit()
+
+
+@router.post(
+    "/change-password/",
+    response_model=MessageResponseSchema,
+    summary="Change Password",
+    description=(
+        "Changes the authenticated user's password after verifying "
+        "the current password, and revokes all existing refresh tokens "
+        "for the user."
+    ),
+    responses={
+        400: {
+            "description": (
+                "Bad Request – The provided current password does not match."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "password_mismatch": {
+                            "summary": "Old Password Mismatch",
+                            "value": {
+                                "detail": "Old password does not match"
+                            },
+                        },
+                    }
+                }
+            },
+        },
+        500: {
+            "description": (
+                "Internal Server Error – Failed to update the password "
+                "in the database."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Database Error",
+                            "value": {
+                                "detail": (
+                                    "An error occurred while changing "
+                                    "the password."
+                                )
+                            },
+                        },
+                    }
+                }
+            },
+        },
+    },
+)
+async def change_password(
+    change_data: ChangePasswordRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel, Depends(get_current_user)]
+) -> MessageResponseSchema:
+    if not current_user.verify_password(change_data.old_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Old password does not match",
+        )
+
+    try:
+        current_user.password = change_data.new_password
+        await db.execute(
+            delete(RefreshTokenModel)
+            .where(RefreshTokenModel.user_id == current_user.id)
+        )
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while changing the password."
+        ) from error
+
+    return MessageResponseSchema(message="Password changed successfully.")
