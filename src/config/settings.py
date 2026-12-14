@@ -2,6 +2,7 @@ import os
 
 from pathlib import Path
 
+from celery.schedules import crontab
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +32,22 @@ class BaseAppSettings(BaseSettings):
     )
     EMAIL_USE_TLS: bool = os.getenv("EMAIL_USE_TLS", "False").lower() == "true"
 
+    CELERY_ACCEPT_CONTENT: list[str] = ["json"]
+    CELERY_TASK_SERIALIZER: str = "json"
+    CELERY_RESULT_SERIALIZER: str = "json"
+
+    CELERY_BROKER_URL: str = os.getenv("CELERY_BROKER_URL")
+    CELERY_TIMEZONE: str = "Europe/Kyiv"
+    CELERY_TASK_TIME_LIMIT: int = 30 * 60
+    CELERY_TASK_IGNORE_RESULT: bool = True
+
+    CELERY_BEAT_SCHEDULE: dict = {
+        "cleanup_expired_tokens_every_day": {
+            "task": "cleanup_expired_tokens",
+            "schedule": crontab(hour=8, minute=0),
+        }
+    }
+
 
 class Settings(BaseAppSettings):
     POSTGRES_USER: str
@@ -49,3 +66,4 @@ class TestingSettings(BaseAppSettings):
     SECRET_KEY_ACCESS: str = "SECRET_KEY_ACCESS"
     SECRET_KEY_REFRESH: str = "SECRET_KEY_REFRESH"
     JWT_SIGNING_ALGORITHM: str = "HS256"
+    CELERY_BROKER_URL: str = "CELERY_BROKER_URL"

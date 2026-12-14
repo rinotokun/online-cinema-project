@@ -67,5 +67,37 @@ services:
     restart: always
     container_name: redis_cinema
 
+  celery:
+    build:
+      context: .
+    container_name: celery_cinema
+    command: "celery -A celery_app worker -l info"
+    env_file:
+      - .env
+    restart: always
+    environment:
+      - POSTGRES_HOST=postgres_cinema
+      - PYTHONPATH=/app/src
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  celery-beat:
+    build:
+      context: .
+    container_name: celery_beat_cinema
+    command: "celery -A celery_app beat -l INFO"
+    env_file:
+      - .env
+    restart: always
+    environment:
+      - PYTHONPATH=/app/src
+    depends_on:
+      - redis
+
 volumes:
   cinema_db:
