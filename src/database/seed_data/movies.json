@@ -1,0 +1,517 @@
+[
+  {
+    "name": "The Shawshank Redemption",
+    "year": 1994,
+    "time": 142,
+    "imdb": 9.3,
+    "votes": 2900000,
+    "meta_score": 82,
+    "gross": 28341469,
+    "description": "A banker sentenced to life in Shawshank prison keeps his hope alive and forms a lasting friendship with a fellow inmate.",
+    "price": "9.99",
+    "certification": "R",
+    "genres": [
+      "Drama"
+    ],
+    "directors": [
+      "Frank Darabont"
+    ],
+    "stars": [
+      "Tim Robbins",
+      "Morgan Freeman",
+      "Bob Gunton"
+    ]
+  },
+  {
+    "name": "The Godfather",
+    "year": 1972,
+    "time": 175,
+    "imdb": 9.2,
+    "votes": 2000000,
+    "meta_score": 100,
+    "gross": 134966411,
+    "description": "The aging head of a New York crime family passes control of his empire to his reluctant youngest son.",
+    "price": "12.99",
+    "certification": "R",
+    "genres": [
+      "Crime",
+      "Drama"
+    ],
+    "directors": [
+      "Francis Ford Coppola"
+    ],
+    "stars": [
+      "Marlon Brando",
+      "Al Pacino",
+      "James Caan"
+    ]
+  },
+  {
+    "name": "The Dark Knight",
+    "year": 2008,
+    "time": 152,
+    "imdb": 9.0,
+    "votes": 2900000,
+    "meta_score": 84,
+    "gross": 534858444,
+    "description": "Batman faces the Joker, a criminal who wants to prove that Gotham can be pushed into chaos.",
+    "price": "11.99",
+    "certification": "PG-13",
+    "genres": [
+      "Action",
+      "Crime",
+      "Drama"
+    ],
+    "directors": [
+      "Christopher Nolan"
+    ],
+    "stars": [
+      "Christian Bale",
+      "Heath Ledger",
+      "Aaron Eckhart"
+    ]
+  },
+  {
+    "name": "Inception",
+    "year": 2010,
+    "time": 148,
+    "imdb": 8.8,
+    "votes": 2600000,
+    "meta_score": 74,
+    "gross": 292576195,
+    "description": "A thief who steals secrets from dreams is hired to do the opposite and plant an idea in someone's mind.",
+    "price": "10.99",
+    "certification": "PG-13",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Science Fiction"
+    ],
+    "directors": [
+      "Christopher Nolan"
+    ],
+    "stars": [
+      "Leonardo DiCaprio",
+      "Joseph Gordon-Levitt",
+      "Elliot Page"
+    ]
+  },
+  {
+    "name": "Interstellar",
+    "year": 2014,
+    "time": 169,
+    "imdb": 8.7,
+    "votes": 2200000,
+    "meta_score": 74,
+    "gross": 188020017,
+    "description": "With Earth dying, a former pilot joins an expedition through a wormhole to find humanity a new home.",
+    "price": "11.49",
+    "certification": "PG-13",
+    "genres": [
+      "Adventure",
+      "Drama",
+      "Science Fiction"
+    ],
+    "directors": [
+      "Christopher Nolan"
+    ],
+    "stars": [
+      "Matthew McConaughey",
+      "Anne Hathaway",
+      "Jessica Chastain"
+    ]
+  },
+  {
+    "name": "Pulp Fiction",
+    "year": 1994,
+    "time": 154,
+    "imdb": 8.9,
+    "votes": 2200000,
+    "meta_score": 95,
+    "gross": 107928762,
+    "description": "The lives of two hitmen, a boxer, a gangster and his wife cross in several tales of violence and redemption.",
+    "price": "9.49",
+    "certification": "R",
+    "genres": [
+      "Crime",
+      "Drama"
+    ],
+    "directors": [
+      "Quentin Tarantino"
+    ],
+    "stars": [
+      "John Travolta",
+      "Uma Thurman",
+      "Samuel L. Jackson"
+    ]
+  },
+  {
+    "name": "Django Unchained",
+    "year": 2012,
+    "time": 165,
+    "imdb": 8.5,
+    "votes": 1700000,
+    "meta_score": 81,
+    "gross": 162805434,
+    "description": "A freed slave teams up with a German bounty hunter to rescue his wife from a brutal plantation owner.",
+    "price": "8.99",
+    "certification": "R",
+    "genres": [
+      "Drama",
+      "Western"
+    ],
+    "directors": [
+      "Quentin Tarantino"
+    ],
+    "stars": [
+      "Jamie Foxx",
+      "Christoph Waltz",
+      "Leonardo DiCaprio"
+    ]
+  },
+  {
+    "name": "Fight Club",
+    "year": 1999,
+    "time": 139,
+    "imdb": 8.8,
+    "votes": 2300000,
+    "meta_score": 67,
+    "gross": 37030102,
+    "description": "An office worker with insomnia and a charismatic soap maker start an underground club that grows out of control.",
+    "price": "8.49",
+    "certification": "R",
+    "genres": [
+      "Drama"
+    ],
+    "directors": [
+      "David Fincher"
+    ],
+    "stars": [
+      "Brad Pitt",
+      "Edward Norton",
+      "Helena Bonham Carter"
+    ]
+  },
+  {
+    "name": "Se7en",
+    "year": 1995,
+    "time": 127,
+    "imdb": 8.6,
+    "votes": 1800000,
+    "meta_score": 65,
+    "gross": 100125643,
+    "description": "Two detectives hunt a serial killer who models his murders on the seven deadly sins.",
+    "price": "7.99",
+    "certification": "R",
+    "genres": [
+      "Crime",
+      "Drama",
+      "Mystery"
+    ],
+    "directors": [
+      "David Fincher"
+    ],
+    "stars": [
+      "Morgan Freeman",
+      "Brad Pitt",
+      "Kevin Spacey"
+    ]
+  },
+  {
+    "name": "The Matrix",
+    "year": 1999,
+    "time": 136,
+    "imdb": 8.7,
+    "votes": 2000000,
+    "meta_score": 73,
+    "gross": 171479930,
+    "description": "A hacker learns that the world he lives in is a simulation and joins the rebellion against the machines.",
+    "price": "9.99",
+    "certification": "R",
+    "genres": [
+      "Action",
+      "Science Fiction"
+    ],
+    "directors": [
+      "Lana Wachowski",
+      "Lilly Wachowski"
+    ],
+    "stars": [
+      "Keanu Reeves",
+      "Laurence Fishburne",
+      "Carrie-Anne Moss"
+    ]
+  },
+  {
+    "name": "Forrest Gump",
+    "year": 1994,
+    "time": 142,
+    "imdb": 8.8,
+    "votes": 2200000,
+    "meta_score": 82,
+    "gross": 330252182,
+    "description": "A kind man from Alabama witnesses and shapes decades of American history while longing for his childhood love.",
+    "price": "8.99",
+    "certification": "PG-13",
+    "genres": [
+      "Drama",
+      "Romance"
+    ],
+    "directors": [
+      "Robert Zemeckis"
+    ],
+    "stars": [
+      "Tom Hanks",
+      "Robin Wright",
+      "Gary Sinise"
+    ]
+  },
+  {
+    "name": "Back to the Future",
+    "year": 1985,
+    "time": 116,
+    "imdb": 8.5,
+    "votes": 1300000,
+    "meta_score": 87,
+    "gross": 210609762,
+    "description": "A teenager is accidentally sent thirty years into the past and has to make sure his parents fall in love.",
+    "price": "6.99",
+    "certification": "PG",
+    "genres": [
+      "Adventure",
+      "Comedy",
+      "Science Fiction"
+    ],
+    "directors": [
+      "Robert Zemeckis"
+    ],
+    "stars": [
+      "Michael J. Fox",
+      "Christopher Lloyd",
+      "Lea Thompson"
+    ]
+  },
+  {
+    "name": "Toy Story",
+    "year": 1995,
+    "time": 81,
+    "imdb": 8.3,
+    "votes": 1100000,
+    "meta_score": 96,
+    "gross": 191796233,
+    "description": "A cowboy doll feels threatened when a flashy space ranger becomes the new favorite toy.",
+    "price": "5.99",
+    "certification": "G",
+    "genres": [
+      "Adventure",
+      "Animation",
+      "Comedy"
+    ],
+    "directors": [
+      "John Lasseter"
+    ],
+    "stars": [
+      "Tom Hanks",
+      "Tim Allen",
+      "Don Rickles"
+    ]
+  },
+  {
+    "name": "Spirited Away",
+    "year": 2001,
+    "time": 124,
+    "imdb": 8.6,
+    "votes": 900000,
+    "meta_score": 96,
+    "gross": 10055859,
+    "description": "A ten-year-old girl has to work in a bathhouse for spirits to free herself and her parents.",
+    "price": "7.49",
+    "certification": "PG",
+    "genres": [
+      "Adventure",
+      "Animation",
+      "Fantasy"
+    ],
+    "directors": [
+      "Hayao Miyazaki"
+    ],
+    "stars": [
+      "Rumi Hiiragi",
+      "Miyu Irino",
+      "Mari Natsuki"
+    ]
+  },
+  {
+    "name": "Parasite",
+    "year": 2019,
+    "time": 132,
+    "imdb": 8.5,
+    "votes": 1000000,
+    "meta_score": 97,
+    "gross": 53367844,
+    "description": "A poor family schemes its way into the household of a wealthy one, and the plan slips out of their hands.",
+    "price": "10.49",
+    "certification": "R",
+    "genres": [
+      "Drama",
+      "Thriller"
+    ],
+    "directors": [
+      "Bong Joon Ho"
+    ],
+    "stars": [
+      "Song Kang-ho",
+      "Lee Sun-kyun",
+      "Cho Yeo-jeong"
+    ]
+  },
+  {
+    "name": "The Grand Budapest Hotel",
+    "year": 2014,
+    "time": 99,
+    "imdb": 8.1,
+    "votes": 900000,
+    "meta_score": 88,
+    "gross": 59100318,
+    "description": "A legendary concierge and his lobby boy are drawn into a fight over a priceless painting.",
+    "price": "7.99",
+    "certification": "R",
+    "genres": [
+      "Adventure",
+      "Comedy",
+      "Crime"
+    ],
+    "directors": [
+      "Wes Anderson"
+    ],
+    "stars": [
+      "Ralph Fiennes",
+      "F. Murray Abraham",
+      "Tony Revolori"
+    ]
+  },
+  {
+    "name": "Groundhog Day",
+    "year": 1993,
+    "time": 101,
+    "imdb": 8.0,
+    "votes": 700000,
+    "meta_score": 72,
+    "gross": 70906973,
+    "description": "A grumpy weatherman is forced to live the same day over and over until he learns to change.",
+    "price": "5.49",
+    "certification": "PG",
+    "genres": [
+      "Comedy",
+      "Fantasy",
+      "Romance"
+    ],
+    "directors": [
+      "Harold Ramis"
+    ],
+    "stars": [
+      "Bill Murray",
+      "Andie MacDowell",
+      "Chris Elliott"
+    ]
+  },
+  {
+    "name": "Dune",
+    "year": 2021,
+    "time": 155,
+    "imdb": 8.0,
+    "votes": 900000,
+    "meta_score": 74,
+    "gross": 108327830,
+    "description": "A noble family takes control of a desert planet, the only source of the most valuable substance in the universe.",
+    "price": "12.49",
+    "certification": "PG-13",
+    "genres": [
+      "Adventure",
+      "Drama",
+      "Science Fiction"
+    ],
+    "directors": [
+      "Denis Villeneuve"
+    ],
+    "stars": [
+      "Timothée Chalamet",
+      "Rebecca Ferguson",
+      "Zendaya"
+    ]
+  },
+  {
+    "name": "Dune",
+    "year": 1984,
+    "time": 137,
+    "imdb": 6.3,
+    "votes": 180000,
+    "meta_score": 41,
+    "gross": 30925690,
+    "description": "A duke's son leads desert warriors against the emperor and the enemies who destroyed his family.",
+    "price": "4.99",
+    "certification": "PG-13",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Science Fiction"
+    ],
+    "directors": [
+      "David Lynch"
+    ],
+    "stars": [
+      "Kyle MacLachlan",
+      "Francesca Annis",
+      "Sting"
+    ]
+  },
+  {
+    "name": "The Room",
+    "year": 2003,
+    "time": 99,
+    "imdb": 3.6,
+    "votes": 95000,
+    "meta_score": 9,
+    "gross": null,
+    "description": "A banker's life falls apart when his fiancée starts an affair with his best friend.",
+    "price": "1.99",
+    "certification": "R",
+    "genres": [
+      "Drama",
+      "Romance"
+    ],
+    "directors": [
+      "Tommy Wiseau"
+    ],
+    "stars": [
+      "Tommy Wiseau",
+      "Juliette Danielle",
+      "Greg Sestero"
+    ]
+  },
+  {
+    "name": "Kung Fury",
+    "year": 2015,
+    "time": 31,
+    "imdb": 7.9,
+    "votes": 65000,
+    "meta_score": null,
+    "gross": null,
+    "description": "A Miami cop with kung fu powers travels back in time to stop Adolf Hitler.",
+    "price": "2.49",
+    "certification": "Not Rated",
+    "genres": [
+      "Action",
+      "Comedy",
+      "Fantasy"
+    ],
+    "directors": [
+      "David Sandberg"
+    ],
+    "stars": [
+      "David Sandberg",
+      "Jorma Taccone",
+      "Steven Chew"
+    ]
+  }
+]
