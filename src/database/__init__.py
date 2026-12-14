@@ -10,6 +10,13 @@ from database.models.accounts import (
     RefreshTokenModel,
     UserProfileModel,
 )
+from database.models.movies import (
+    GenreModel,
+    DirectorModel,
+    StarModel,
+    CertificationModel,
+    MovieModel,
+)
 from database.validators import accounts as accounts_validators
 
 environment = os.getenv("ENVIRONMENT", "developing")
