@@ -51,7 +51,7 @@ services:
     container_name: alembic_migrator_cinema
     restart: "no"
     command: >
-      sh -c "alembic upgrade head"
+      sh -c "alembic upgrade head && python -m database.populate"
     depends_on:
       db:
         condition: service_healthy
@@ -61,6 +61,7 @@ services:
       - .env
     environment:
       - POSTGRES_HOST=postgres_cinema
+      - PYTHONPATH=/app/src
 
   redis:
     image: redis:7.4-alpine
