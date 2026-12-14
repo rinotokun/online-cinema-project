@@ -6,7 +6,7 @@ from sqlalchemy.orm import joinedload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_jwt_auth_manager
-from database import UserModel, get_db
+from database import UserModel, get_db, UserGroupEnum
 from exceptions import BaseSecurityError
 from security.interfaces import JWTAuthManagerInterface
 
@@ -65,3 +65,26 @@ async def get_current_user(
         )
 
     return user_db
+
+
+class CheckUserGroup:
+    def __init__(self, groups: list[UserGroupEnum]) -> None:
+        self.groups = groups
+
+    def __call__(
+        self,
+        current_user: Annotated[UserModel, Depends(get_current_user)]
+    ) -> UserModel:
+        if current_user.group.name not in self.groups:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access is denied for your group."
+            )
+
+        return current_user
+
+
+moderator_or_admin = CheckUserGroup(
+    [UserGroupEnum.MODERATOR, UserGroupEnum.ADMIN]
+)
+admin_only = CheckUserGroup([UserGroupEnum.ADMIN])
