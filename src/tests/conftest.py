@@ -94,16 +94,18 @@ async def create_user(
     seed_user_groups: AsyncSession,
     user_password: str,
 ) -> Callable[..., Awaitable[UserModel]]:
-    result = await db_session.execute(
-        select(UserGroupModel).filter_by(name=UserGroupEnum.USER)
-    )
-    user_group = result.scalars().one()
+    result = await db_session.execute(select(UserGroupModel))
+    user_groups = {group.name: group for group in result.scalars().all()}
 
-    async def _create_user(email: str, is_active: bool = True) -> UserModel:
+    async def _create_user(
+        email: str,
+        is_active: bool = True,
+        group: UserGroupEnum = UserGroupEnum.USER,
+    ) -> UserModel:
         user = UserModel.create(
             email=email,
             raw_password=user_password,
-            group_id=user_group.id,
+            group_id=user_groups[group].id,
         )
         user.is_active = is_active
         db_session.add(user)
