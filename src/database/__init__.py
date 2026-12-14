@@ -8,7 +8,7 @@ from database.models.accounts import (
     ActivationTokenModel,
     PasswordResetTokenModel,
     RefreshTokenModel,
-    UserProfileModel
+    UserProfileModel,
 )
 from database.validators import accounts as accounts_validators
 
@@ -18,10 +18,12 @@ if environment == "testing":
     from database.session_sqlite import (
         get_sqlite_db_contextmanager as get_db_contextmanager,
         get_sqlite_db as get_db,
-        reset_sqlite_database as reset_database
+        reset_sqlite_database as reset_database,
+        get_sqlite_db_contextmanager as get_celery_db,
     )
 else:
     from database.session_postgresql import (
         get_postgresql_db_contextmanager as get_db_contextmanager,
-        get_postgresql_db as get_db
+        get_postgresql_db as get_db,
+        get_postgresql_celery_db as get_celery_db,
     )
