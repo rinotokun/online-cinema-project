@@ -105,3 +105,7 @@ class ChangePasswordRequest(BaseModel):
             )
 
         return self
+
+
+class UserGroupSchema(BaseModel):
+    group: UserGroupEnum
