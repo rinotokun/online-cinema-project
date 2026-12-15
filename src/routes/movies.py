@@ -522,7 +522,7 @@ async def delete_movie(
                             "summary": "Duplicate genre name",
                             "value": {
                                 "detail": (
-                                    "A genre with the name 'Action', "
+                                    "Genre with the name 'Action' "
                                     "already exists."
                                 )
                             },
@@ -564,7 +564,7 @@ async def create_genre(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Genre with the name {genre_data.name!r}, already exists."
+                f"Genre with the name {genre_data.name!r} already exists."
             ),
         )
 
@@ -622,7 +622,7 @@ async def create_genre(
                             "summary": "Duplicate genre name",
                             "value": {
                                 "detail": (
-                                    "Genre with the name 'Action', "
+                                    "Genre with the name 'Action' "
                                     "already exists."
                                 )
                             },
@@ -680,7 +680,7 @@ async def update_genre(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Genre with the name {genre_data.name!r}, already exists."
+                f"Genre with the name {genre_data.name!r} already exists."
             ),
         )
 
@@ -801,8 +801,8 @@ async def delete_genre(
                             "summary": "Duplicate star name",
                             "value": {
                                 "detail": (
-                                    "Star with the name 'Leonardo DiCaprio',"
-                                    " already exists."
+                                    "Star with the name 'Leonardo DiCaprio' "
+                                    "already exists."
                                 )
                             },
                         }
@@ -843,7 +843,7 @@ async def create_star(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Star with the name {star_data.name!r}, already exists."
+                f"Star with the name {star_data.name!r} already exists."
             ),
         )
 
@@ -944,8 +944,8 @@ async def get_stars_list(
                             "summary": "Duplicate star name",
                             "value": {
                                 "detail": (
-                                    "Star with the name 'Leonardo DiCaprio',"
-                                    " already exists."
+                                    "Star with the name 'Leonardo DiCaprio' "
+                                    "already exists."
                                 )
                             },
                         }
@@ -1002,7 +1002,7 @@ async def update_star(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Star with the name {star_data.name!r}, already exists."
+                f"Star with the name {star_data.name!r} already exists."
             ),
         )
 
@@ -1123,8 +1123,8 @@ async def delete_star(
                             "summary": "Duplicate director name",
                             "value": {
                                 "detail": (
-                                    "Director with the name 'Leonardo "
-                                    "DiCaprio', already exists."
+                                    "Director with the name "
+                                    "'Christopher Nolan' already exists."
                                 )
                             },
                         }
@@ -1165,8 +1165,8 @@ async def create_director(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Director with the name {director_data.name!r},"
-                " already exists."
+                f"Director with the name {director_data.name!r} "
+                "already exists."
             ),
         )
 
@@ -1270,8 +1270,8 @@ async def get_directors_list(
                             "summary": "Duplicate director name",
                             "value": {
                                 "detail": (
-                                    "Director with the name 'Leonardo "
-                                    "DiCaprio', already exists."
+                                    "Director with the name "
+                                    "'Christopher Nolan' already exists."
                                 )
                             },
                         }
@@ -1328,8 +1328,8 @@ async def update_director(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Director with the name {director_data.name!r},"
-                " already exists."
+                f"Director with the name {director_data.name!r} "
+                "already exists."
             ),
         )
 
@@ -1402,12 +1402,12 @@ async def delete_director(
     director_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
-    star_result = await db.execute(
+    director_result = await db.execute(
         select(DirectorModel)
         .options(selectinload(DirectorModel.movies))
         .where(DirectorModel.id == director_id)
     )
-    db_director = star_result.scalars().first()
+    db_director = director_result.scalars().first()
 
     if not db_director:
         raise HTTPException(
