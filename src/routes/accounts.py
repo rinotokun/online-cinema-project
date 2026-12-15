@@ -25,6 +25,7 @@ from database import (
 )
 from exceptions import BaseSecurityError
 from notifications import EmailSenderInterface
+from routes.responses import UNAUTHORIZED_RESPONSE
 from schemas import (
     UserRegistrationRequestSchema,
     UserRegistrationResponseSchema,
@@ -690,30 +691,7 @@ async def refresh_access_token(
     ),
     status_code=status.HTTP_200_OK,
     responses={
-        401: {
-            "description": (
-                "Unauthorized – The access token is invalid, expired, "
-                "or missing, or the user does not exist or is inactive."
-            ),
-            "content": {
-                "application/json": {
-                    "examples": {
-                        "invalid_token": {
-                            "summary": "Invalid or Expired Token",
-                            "value": {
-                                "detail": "Invalid or expired access token."
-                            },
-                        },
-                        "failed_credentials": {
-                            "summary": "Failed to Confirm Credentials",
-                            "value": {
-                                "detail": "Failed to confirm credentials."
-                            },
-                        },
-                    }
-                }
-            },
-        },
+        401: UNAUTHORIZED_RESPONSE,
     },
 )
 async def get_user_info(
@@ -800,6 +778,7 @@ async def logout_user(
                 }
             },
         },
+        401: UNAUTHORIZED_RESPONSE,
         500: {
             "description": (
                 "Internal Server Error – Failed to update the password "

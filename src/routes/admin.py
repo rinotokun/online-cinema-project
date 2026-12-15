@@ -13,6 +13,7 @@ from config import (
 )
 from database import get_db, UserModel, UserGroupModel, ActivationTokenModel
 from notifications import EmailSenderInterface
+from routes.responses import FORBIDDEN_RESPONSE, UNAUTHORIZED_RESPONSE
 from schemas import (
     UserGroupSchema,
     CurrentUserResponseSchema,
@@ -50,21 +51,8 @@ router = APIRouter()
                 }
             },
         },
-        403: {
-            "description": "Insufficient permissions",
-            "content": {
-                "application/json": {
-                    "examples": {
-                        "not_admin": {
-                            "summary": "User is not an admin",
-                            "value": {
-                                "detail": "Access is denied for your group."
-                            },
-                        }
-                    }
-                }
-            },
-        },
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
         404: {
             "description": "Target user not found",
             "content": {
@@ -178,21 +166,8 @@ async def change_user_group(
                 }
             },
         },
-        403: {
-            "description": "Insufficient permissions",
-            "content": {
-                "application/json": {
-                    "examples": {
-                        "not_admin": {
-                            "summary": "User is not an admin",
-                            "value": {
-                                "detail": "Access is denied for your group."
-                            },
-                        }
-                    }
-                }
-            },
-        },
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
         404: {
             "description": "Target user not found",
             "content": {

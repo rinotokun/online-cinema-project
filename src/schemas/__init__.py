@@ -14,3 +14,19 @@ from schemas.accounts import (
     ChangePasswordRequest,
     UserGroupSchema,
 )
+from schemas.movies import (
+    GenreRequestSchema,
+    GenreResponseSchema,
+    DirectorRequestSchema,
+    DirectorResponseSchema,
+    DirectorListSchema,
+    StarRequestSchema,
+    StarResponseSchema,
+    StarListSchema,
+    CertificationRequestSchema,
+    CertificationResponseSchema,
+    MovieBaseSchema,
+    MovieCreateSchema,
+    MovieUpdateSchema,
+    MovieDetailSchema
+)

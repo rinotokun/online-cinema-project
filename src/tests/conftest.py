@@ -84,6 +84,17 @@ def jwt_manager() -> JWTAuthManagerInterface:
 
 
 @pytest.fixture(scope="function")
+def auth_headers(
+    jwt_manager: JWTAuthManagerInterface,
+) -> Callable[[UserModel], dict[str, str]]:
+    def _auth_headers(user: UserModel) -> dict[str, str]:
+        token = jwt_manager.create_access_token({"user_id": user.id})
+        return {"Authorization": f"Bearer {token}"}
+
+    return _auth_headers
+
+
+@pytest.fixture(scope="function")
 def user_password() -> str:
     return "StrongPassword123!"
 
@@ -120,6 +131,15 @@ async def active_user(
     create_user: Callable[..., Awaitable[UserModel]],
 ) -> UserModel:
     return await create_user("active_user@example.com")
+
+
+@pytest_asyncio.fixture(scope="function")
+async def moderator(
+    create_user: Callable[..., Awaitable[UserModel]],
+) -> UserModel:
+    return await create_user(
+        "moderator@example.com", group=UserGroupEnum.MODERATOR
+    )
 
 
 @pytest_asyncio.fixture(scope="function")
