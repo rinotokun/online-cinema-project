@@ -16,7 +16,6 @@ from database import (
     UserModel,
 )
 from security.http import moderator_or_admin
-from security.interfaces import JWTAuthManagerInterface
 from tests.doubles.stubs.emails import StubEmailSender
 
 
@@ -27,17 +26,6 @@ ADMIN_REQUESTS = [
     pytest.param("PATCH", "group", {"group": "admin"}, id="change_group"),
     pytest.param("POST", "activate", None, id="activate"),
 ]
-
-
-@pytest.fixture
-def auth_headers(
-    jwt_manager: JWTAuthManagerInterface,
-) -> Callable[[UserModel], dict[str, str]]:
-    def _auth_headers(user: UserModel) -> dict[str, str]:
-        token = jwt_manager.create_access_token({"user_id": user.id})
-        return {"Authorization": f"Bearer {token}"}
-
-    return _auth_headers
 
 
 @pytest.fixture
