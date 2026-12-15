@@ -16,7 +16,21 @@ from database import (
     get_db,
 )
 from routes.responses import FORBIDDEN_RESPONSE, UNAUTHORIZED_RESPONSE
-from schemas import MovieCreateSchema, MovieDetailSchema, MovieUpdateSchema
+from schemas import (
+    MovieCreateSchema,
+    MovieDetailSchema,
+    MovieUpdateSchema,
+    GenreRequestSchema,
+    GenreResponseSchema,
+    DirectorRequestSchema,
+    DirectorResponseSchema,
+    DirectorListSchema,
+    StarRequestSchema,
+    StarResponseSchema,
+    StarListSchema,
+    CertificationRequestSchema,
+    CertificationResponseSchema,
+)
 from security.http import moderator_or_admin
 
 router = APIRouter()
@@ -483,4 +497,932 @@ async def delete_movie(
         )
 
     await db.delete(movie)
+    await db.commit()
+
+
+@router.post(
+    "/genres/",
+    response_model=GenreResponseSchema,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(moderator_or_admin)],
+    summary="Create a new genre",
+    description=(
+        "Create a new movie genre by name. Accessible only to "
+        "moderators or administrators. Prevents duplicate genre names."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        409: {
+            "description": "Genre already exists",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "duplicate_genre": {
+                            "summary": "Duplicate genre name",
+                            "value": {
+                                "detail": (
+                                    "A genre with the name 'Action', "
+                                    "already exists."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Database error during genre creation",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Genre creation failed",
+                            "value": {
+                                "detail": (
+                                    "An error occurred during genre "
+                                    "creation."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def create_genre(
+    genre_data: GenreRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)]
+) -> GenreResponseSchema:
+    existing_result = await db.execute(
+        select(GenreModel).where(GenreModel.name == genre_data.name)
+    )
+    existing_genre = existing_result.scalar_one_or_none()
+
+    if existing_genre:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Genre with the name {genre_data.name!r}, already exists."
+            ),
+        )
+
+    try:
+        genre = GenreModel(name=genre_data.name)
+        db.add(genre)
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during genre creation.",
+        ) from error
+    else:
+        return GenreResponseSchema.model_validate(genre)
+
+
+@router.patch(
+    "/genres/{genre_id}/",
+    dependencies=[Depends(moderator_or_admin)],
+    response_model=GenreResponseSchema,
+    summary="Update a genre",
+    description=(
+        "Update an existing movie genre name by ID. Accessible only "
+        "to moderators or administrators. Prevents duplicate genre "
+        "names."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        404: {
+            "description": "Genre not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "genre_not_found": {
+                            "summary": "Genre ID not found",
+                            "value": {
+                                "detail": (
+                                    "Genre with the given ID=1 does "
+                                    "not exist."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Genre already exists",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "duplicate_genre": {
+                            "summary": "Duplicate genre name",
+                            "value": {
+                                "detail": (
+                                    "Genre with the name 'Action', "
+                                    "already exists."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Database error during genre update",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Genre update failed",
+                            "value": {
+                                "detail": (
+                                    "An error occurred during genre "
+                                    "updating."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def update_genre(
+    genre_id: int,
+    genre_data: GenreRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> GenreResponseSchema:
+    genre_result = await db.execute(
+        select(GenreModel).where(GenreModel.id == genre_id)
+    )
+    db_genre = genre_result.scalar_one_or_none()
+
+    if not db_genre:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Genre with the given ID={genre_id} does not exist."
+            ),
+        )
+
+    existing_result = await db.execute(
+        select(GenreModel)
+        .where(GenreModel.name == genre_data.name)
+        .where(GenreModel.id != db_genre.id)
+    )
+    existing_genre = existing_result.scalar_one_or_none()
+
+    if existing_genre:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Genre with the name {genre_data.name!r}, already exists."
+            ),
+        )
+
+    try:
+        db_genre.name = genre_data.name
+        db.add(db_genre)
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during genre updating.",
+        ) from error
+    else:
+        return GenreResponseSchema.model_validate(db_genre)
+
+
+@router.delete(
+    "/genres/{genre_id}/",
+    dependencies=[Depends(moderator_or_admin)],
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a genre",
+    description=(
+        "Delete a movie genre by ID. Accessible only to moderators "
+        "or administrators. Fails with a conflict if at least one "
+        "movie references the genre."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        404: {
+            "description": "Genre not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "genre_not_found": {
+                            "summary": "Genre ID not found",
+                            "value": {
+                                "detail": (
+                                    "Genre with the given ID=1 does "
+                                    "not exist."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Genre is referenced by movies",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "genre_in_use": {
+                            "summary": "Genre referenced by a movie",
+                            "value": {
+                                "detail": (
+                                    "Genre cannot be deleted if a "
+                                    "movie references it."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def delete_genre(
+    genre_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    genre_result = await db.execute(
+        select(GenreModel)
+        .options(selectinload(GenreModel.movies))
+        .where(GenreModel.id == genre_id)
+    )
+    db_genre = genre_result.scalars().first()
+
+    if not db_genre:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Genre with the given ID={genre_id} does not exist."
+            ),
+        )
+    if db_genre.movies:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Genre cannot be deleted if a movie references it."
+            ),
+        )
+
+    await db.delete(db_genre)
+    await db.commit()
+
+
+@router.post(
+    "/stars/",
+    response_model=StarResponseSchema,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(moderator_or_admin)],
+    summary="Create a new star",
+    description=(
+        "Create a new star by name. Accessible only to "
+        "moderators or administrators. Prevents duplicate star names."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        409: {
+            "description": "Star already exists",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "duplicate_star": {
+                            "summary": "Duplicate star name",
+                            "value": {
+                                "detail": (
+                                    "Star with the name 'Leonardo DiCaprio',"
+                                    " already exists."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Database error during star creation",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Star creation failed",
+                            "value": {
+                                "detail": (
+                                    "An error occurred during star "
+                                    "creation."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def create_star(
+    star_data: StarRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)]
+) -> StarResponseSchema:
+    existing_result = await db.execute(
+        select(StarModel).where(StarModel.name == star_data.name)
+    )
+    existing_star = existing_result.scalar_one_or_none()
+
+    if existing_star:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Star with the name {star_data.name!r}, already exists."
+            ),
+        )
+
+    try:
+        star = StarModel(name=star_data.name)
+        db.add(star)
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during star creation.",
+        ) from error
+    else:
+        return StarResponseSchema.model_validate(star)
+
+
+@router.get(
+    "/stars/",
+    response_model=StarListSchema,
+    summary="Get list of stars",
+    description=(
+        "Retrieve all available stars from the database and return them "
+        "as a StarListSchema response."
+    ),
+    responses={
+        404: {
+            "description": "No stars found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "no_stars_found": {
+                            "summary": "Empty stars list",
+                            "value": {
+                                "detail": "No stars found."
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def get_stars_list(
+    db: Annotated[AsyncSession, Depends(get_db)]
+) -> StarListSchema:
+    stars_result = await db.execute(select(StarModel))
+    stars = stars_result.scalars().all()
+
+    if not stars:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No stars found."
+        )
+
+    stars_list = [StarResponseSchema.model_validate(star) for star in stars]
+
+    return StarListSchema(stars=stars_list)
+
+
+@router.patch(
+    "/stars/{star_id}/",
+    dependencies=[Depends(moderator_or_admin)],
+    response_model=StarResponseSchema,
+    summary="Update a star",
+    description=(
+        "Update an existing star name by ID. Accessible only "
+        "to moderators or administrators. Prevents duplicate star "
+        "names."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        404: {
+            "description": "Star not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "star_not_found": {
+                            "summary": "Star ID not found",
+                            "value": {
+                                "detail": (
+                                    "Star with the given ID=1 does "
+                                    "not exist."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Star already exists",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "duplicate_star": {
+                            "summary": "Duplicate star name",
+                            "value": {
+                                "detail": (
+                                    "Star with the name 'Leonardo DiCaprio',"
+                                    " already exists."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Database error during star update",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Star update failed",
+                            "value": {
+                                "detail": (
+                                    "An error occurred during star "
+                                    "updating."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def update_star(
+    star_id: int,
+    star_data: StarRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> StarResponseSchema:
+    star_result = await db.execute(
+        select(StarModel).where(StarModel.id == star_id)
+    )
+    db_star = star_result.scalar_one_or_none()
+
+    if not db_star:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Star with the given ID={star_id} does not exist."
+            ),
+        )
+
+    existing_result = await db.execute(
+        select(StarModel)
+        .where(StarModel.name == star_data.name)
+        .where(StarModel.id != db_star.id)
+    )
+    existing_star = existing_result.scalar_one_or_none()
+
+    if existing_star:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Star with the name {star_data.name!r}, already exists."
+            ),
+        )
+
+    try:
+        db_star.name = star_data.name
+        db.add(db_star)
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during star updating.",
+        ) from error
+    else:
+        return StarResponseSchema.model_validate(db_star)
+
+
+@router.delete(
+    "/stars/{star_id}/",
+    dependencies=[Depends(moderator_or_admin)],
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a star",
+    description=(
+        "Delete a star by ID. Accessible only to moderators "
+        "or administrators. Fails with a conflict if at least one "
+        "movie references the star."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        404: {
+            "description": "Star not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "star_not_found": {
+                            "summary": "Star ID not found",
+                            "value": {
+                                "detail": (
+                                    "Star with the given ID=1 does "
+                                    "not exist."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Star is referenced by movies",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "star_in_use": {
+                            "summary": "Star referenced by a movie",
+                            "value": {
+                                "detail": (
+                                    "Star cannot be deleted if a "
+                                    "movie references it."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def delete_star(
+    star_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    star_result = await db.execute(
+        select(StarModel)
+        .options(selectinload(StarModel.movies))
+        .where(StarModel.id == star_id)
+    )
+    db_star = star_result.scalars().first()
+
+    if not db_star:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Star with the given ID={star_id} does not exist."
+            ),
+        )
+    if db_star.movies:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Star cannot be deleted if a movie references it."
+            ),
+        )
+
+    await db.delete(db_star)
+    await db.commit()
+
+
+@router.post(
+    "/directors/",
+    response_model=DirectorResponseSchema,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(moderator_or_admin)],
+    summary="Create a new director",
+    description=(
+        "Create a new director by name. Accessible only to "
+        "moderators or administrators. Prevents duplicate directors names."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        409: {
+            "description": "Director already exists",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "duplicate_director": {
+                            "summary": "Duplicate director name",
+                            "value": {
+                                "detail": (
+                                    "Director with the name 'Leonardo "
+                                    "DiCaprio', already exists."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Database error during director creation",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Director creation failed",
+                            "value": {
+                                "detail": (
+                                    "An error occurred during "
+                                    "director creation."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def create_director(
+    director_data: DirectorRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)]
+) -> DirectorResponseSchema:
+    existing_result = await db.execute(
+        select(DirectorModel).where(DirectorModel.name == director_data.name)
+    )
+    existing_director = existing_result.scalar_one_or_none()
+
+    if existing_director:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Director with the name {director_data.name!r},"
+                " already exists."
+            ),
+        )
+
+    try:
+        director = DirectorModel(name=director_data.name)
+        db.add(director)
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during director creation.",
+        ) from error
+    else:
+        return DirectorResponseSchema.model_validate(director)
+
+
+@router.get(
+    "/directors/",
+    response_model=DirectorListSchema,
+    summary="Get list of directors",
+    description=(
+        "Retrieve all available directors from the database"
+        " and return them as a DirectorListSchema response."
+    ),
+    responses={
+        404: {
+            "description": "No directors found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "no_directors_found": {
+                            "summary": "Empty directors list",
+                            "value": {
+                                "detail": "No directors found."
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def get_directors_list(
+    db: Annotated[AsyncSession, Depends(get_db)]
+) -> DirectorListSchema:
+    directors_result = await db.execute(select(DirectorModel))
+    directors = directors_result.scalars().all()
+
+    if not directors:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No directors found."
+        )
+
+    directors_list = [
+        DirectorResponseSchema.model_validate(director)
+        for director in directors
+    ]
+
+    return DirectorListSchema(directors=directors_list)
+
+
+@router.patch(
+    "/directors/{director_id}/",
+    dependencies=[Depends(moderator_or_admin)],
+    response_model=DirectorResponseSchema,
+    summary="Update a director",
+    description=(
+        "Update an existing director name by ID. Accessible only "
+        "to moderators or administrators. Prevents duplicate"
+        " director names."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        404: {
+            "description": "Director not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "director_not_found": {
+                            "summary": "Director ID not found",
+                            "value": {
+                                "detail": (
+                                    "Director with the given"
+                                    " ID=1 does not exist."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Director already exists",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "duplicate_director": {
+                            "summary": "Duplicate director name",
+                            "value": {
+                                "detail": (
+                                    "Director with the name 'Leonardo "
+                                    "DiCaprio', already exists."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        500: {
+            "description": "Database error during director update",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "database_error": {
+                            "summary": "Director update failed",
+                            "value": {
+                                "detail": (
+                                    "An error occurred during "
+                                    "director updating."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def update_director(
+    director_id: int,
+    director_data: DirectorRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DirectorResponseSchema:
+    director_result = await db.execute(
+        select(DirectorModel).where(DirectorModel.id == director_id)
+    )
+    db_director = director_result.scalar_one_or_none()
+
+    if not db_director:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Director with the given ID={director_id} does not exist."
+            ),
+        )
+
+    existing_result = await db.execute(
+        select(DirectorModel)
+        .where(DirectorModel.name == director_data.name)
+        .where(DirectorModel.id != db_director.id)
+    )
+    existing_director = existing_result.scalar_one_or_none()
+
+    if existing_director:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Director with the name {director_data.name!r},"
+                " already exists."
+            ),
+        )
+
+    try:
+        db_director.name = director_data.name
+        db.add(db_director)
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred during director updating.",
+        ) from error
+    else:
+        return DirectorResponseSchema.model_validate(db_director)
+
+
+@router.delete(
+    "/directors/{director_id}/",
+    dependencies=[Depends(moderator_or_admin)],
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a director",
+    description=(
+        "Delete a director by ID. Accessible only to moderators "
+        "or administrators. Fails with a conflict if at least one "
+        "movie references the director."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        403: FORBIDDEN_RESPONSE,
+        404: {
+            "description": "Director not found",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "director_not_found": {
+                            "summary": "Director ID not found",
+                            "value": {
+                                "detail": (
+                                    "Director with the given "
+                                    "ID=1 does not exist."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "Director is referenced by movies",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "director_in_use": {
+                            "summary": "Director referenced by a movie",
+                            "value": {
+                                "detail": (
+                                    "Director cannot be deleted if a "
+                                    "movie references it."
+                                )
+                            },
+                        }
+                    }
+                }
+            },
+        },
+    },
+)
+async def delete_director(
+    director_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    star_result = await db.execute(
+        select(DirectorModel)
+        .options(selectinload(DirectorModel.movies))
+        .where(DirectorModel.id == director_id)
+    )
+    db_director = star_result.scalars().first()
+
+    if not db_director:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Director with the given ID={director_id} does not exist."
+            ),
+        )
+    if db_director.movies:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Director cannot be deleted if a movie references it."
+            ),
+        )
+
+    await db.delete(db_director)
     await db.commit()

@@ -33,12 +33,20 @@ class DirectorResponseSchema(BaseSchema):
     id: int
 
 
+class DirectorListSchema(BaseModel):
+    directors: list[DirectorResponseSchema]
+
+
 class StarRequestSchema(BaseSchema):
     pass
 
 
 class StarResponseSchema(BaseSchema):
     id: int
+
+
+class StarListSchema(BaseModel):
+    stars: list[StarResponseSchema]
 
 
 class CertificationRequestSchema(BaseSchema):
