@@ -3,7 +3,7 @@ import math
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
@@ -278,13 +278,23 @@ async def get_movie_list(
         SortParameter,
         Query(
             description=(
-                "Sort by the fields price, year, or "
-                "votes in ASC or DESC order. Prefix "
+                "Sort by the fields `price`, `year`, or "
+                "`votes` in ASC or DESC order. Prefix "
                 "the field with a <b>minus</b> sign "
                 "for <b>descending</b> order"
             )
         )
-    ] = SortParameter.votes_negative
+    ] = SortParameter.votes_negative,
+    search: Annotated[
+        str | None,
+        Query(
+            description=(
+                "A parameter for searching for a substring "
+                "within the `name`, `description`, `stars`, "
+                "and `directors` fields of the `MovieModel` model."
+            )
+        )
+    ] = None
 ) -> MovieListResponseSchema:
     stmt = select(MovieModel)
 
@@ -293,6 +303,16 @@ async def get_movie_list(
 
     if minimum_imdb_rating:
         stmt = stmt.where(MovieModel.imdb >= minimum_imdb_rating)
+
+    if search:
+        stmt = stmt.where(
+            or_(
+                MovieModel.name.icontains(search),
+                MovieModel.description.icontains(search),
+                MovieModel.stars.any(StarModel.name.icontains(search)),
+                MovieModel.directors.any(DirectorModel.name.icontains(search)),
+            )
+        )
 
     count_items = await db.execute(
         select(func.count()).select_from(stmt.subquery())
