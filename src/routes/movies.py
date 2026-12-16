@@ -26,14 +26,14 @@ from schemas import (
     MovieListResponseSchema,
     GenreRequestSchema,
     GenreResponseSchema,
+    GenreItemResponseSchema,
+    GenreListResponseSchema,
     DirectorRequestSchema,
     DirectorResponseSchema,
     DirectorListSchema,
     StarRequestSchema,
     StarResponseSchema,
     StarListSchema,
-    CertificationRequestSchema,
-    CertificationResponseSchema,
     SortParameter,
     YEAR_FIRST_FILMS,
 )
@@ -294,6 +294,13 @@ async def get_movie_list(
                 "and `directors` fields of the `MovieModel` model."
             )
         )
+    ] = None,
+    genre_id: Annotated[
+        int | None,
+        Query(
+            gt=0,
+            description="Filtering films by genre ID"
+        )
     ] = None
 ) -> MovieListResponseSchema:
     stmt = select(MovieModel)
@@ -303,6 +310,11 @@ async def get_movie_list(
 
     if minimum_imdb_rating:
         stmt = stmt.where(MovieModel.imdb >= minimum_imdb_rating)
+
+    if genre_id:
+        stmt = stmt.where(
+            MovieModel.genres.any(GenreModel.id == genre_id)
+        )
 
     if search:
         stmt = stmt.where(
@@ -933,6 +945,63 @@ async def delete_genre(
 
     await db.delete(db_genre)
     await db.commit()
+
+
+@router.get(
+    "/genres/",
+    response_model=GenreListResponseSchema,
+    summary="Get list of genres",
+    description=(
+        "Returns all genres sorted alphabetically by name along with the "
+        "total count of associated movies. Raises 404 when no genres "
+        "exist."
+    ),
+    responses={
+        404: {
+            "description": "No genres found in the database.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "no_genres_found": {
+                            "summary": "Empty genres list",
+                            "value": {
+                                "detail": "No genres found.",
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+)
+async def get_genre_list(
+    db: Annotated[AsyncSession, Depends(get_db)]
+) -> GenreListResponseSchema:
+    stmt = (
+        select(
+            GenreModel.id,
+            GenreModel.name,
+            func.count(MovieModel.id).label("total_movies")
+        )
+        .outerjoin(GenreModel.movies)
+        .group_by(GenreModel.id)
+        .order_by(GenreModel.name)
+    )
+    genres_result = await db.execute(stmt)
+    genres = genres_result.all()
+
+    if not genres:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No genres found."
+        )
+
+    genres = [
+        GenreItemResponseSchema.model_validate(genre)
+        for genre in genres
+    ]
+
+    return GenreListResponseSchema(genres=genres)
 
 
 @router.post(
