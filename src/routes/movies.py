@@ -342,9 +342,6 @@ async def get_movie_list(
     )
     movies = result.scalars().all()
 
-    if not movies:
-        raise HTTPException(status_code=404, detail="No movies found.")
-
     movie_list = [
         MovieListItemSchema.model_validate(movie)
         for movie in movies
