@@ -28,5 +28,9 @@ from schemas.movies import (
     MovieBaseSchema,
     MovieCreateSchema,
     MovieUpdateSchema,
-    MovieDetailSchema
+    MovieDetailSchema,
+    MovieListItemSchema,
+    MovieListResponseSchema,
+    SortParameter,
+    YEAR_FIRST_FILMS,
 )
