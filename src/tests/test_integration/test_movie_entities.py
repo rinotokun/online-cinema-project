@@ -99,9 +99,6 @@ def build_write_request(
     return url, None
 
 
-# Anonymous
-
-
 @pytest.mark.parametrize("method", WRITE_METHODS)
 @pytest.mark.parametrize("entity, model", ENTITIES)
 async def test_write_routes_reject_anonymous(
@@ -159,9 +156,6 @@ async def test_empty_list_not_found(
     assert response.json()["detail"] == f"No {entity} found."
 
 
-# Regular user
-
-
 @pytest.mark.parametrize("method", WRITE_METHODS)
 @pytest.mark.parametrize("entity, model", ENTITIES)
 async def test_write_routes_reject_user(
@@ -186,9 +180,6 @@ async def test_write_routes_reject_user(
     assert await get_names(db_session, model) == {
         item_id: "First"
     }, "A rejected request must not change the table."
-
-
-# Moderator and admin: create
 
 
 @pytest.mark.parametrize(
@@ -247,9 +238,6 @@ async def test_create_duplicate(
     assert await get_names(db_session, model) == {
         existing_id: "First"
     }, "No duplicate must be added."
-
-
-# Moderator: update
 
 
 @pytest.mark.parametrize("entity, model", ENTITIES)
@@ -347,9 +335,6 @@ async def test_update_not_found(
     assert response.json()["detail"] == (
         f"{label(model)} with the given ID={NONEXISTENT_ID} does not exist."
     )
-
-
-# Moderator: delete
 
 
 @pytest.mark.parametrize("entity, model", ENTITIES)

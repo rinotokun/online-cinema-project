@@ -50,7 +50,6 @@ async def test_clean_up_deletes_only_expired_tokens(
     await create_tokens(db_session, valid_user_id, now + timedelta(days=1))
 
     await clean_up_activation_and_reset_password_table(db_session)
-    # Drops uncommitted changes, so a missing commit fails the test.
     await db_session.rollback()
 
     assert await get_token_owners(db_session, ActivationTokenModel) == [

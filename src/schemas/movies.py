@@ -1,8 +1,9 @@
-import datetime
 import uuid as uuid_pkg
 
+from datetime import datetime
 from decimal import Decimal
-from typing import Optional
+from enum import StrEnum
+from typing import Optional, List
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -70,7 +71,7 @@ class MovieBaseSchema(BaseSchema):
     @field_validator("year")
     @classmethod
     def validate_date(cls, value: int) -> int:
-        current_year = datetime.datetime.now().year
+        current_year = datetime.now().year
         if value is None:
             return value
         if value > current_year + 1:
@@ -115,3 +116,36 @@ class MovieDetailSchema(MovieBaseSchema):
     genres: list[GenreResponseSchema]
     directors: list[DirectorResponseSchema]
     stars: list[StarResponseSchema]
+
+
+class MovieListItemSchema(BaseModel):
+    id: int
+    name: str
+    year: int
+    votes: int
+    description: str
+
+    model_config = {
+        "from_attributes": True
+    }
+
+
+class MovieListResponseSchema(BaseModel):
+    movies: List[MovieListItemSchema]
+    prev_page: Optional[str]
+    next_page: Optional[str]
+    total_pages: int
+    total_items: int
+
+    model_config = {
+        "from_attributes": True
+    }
+
+
+class SortParameter(StrEnum):
+    price = "price"
+    year = "year"
+    votes = "votes"
+    price_negative = "-price"
+    year_negative = "-year"
+    votes_negative = "-votes"
