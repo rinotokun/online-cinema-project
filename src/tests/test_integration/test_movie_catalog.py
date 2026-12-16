@@ -4,17 +4,20 @@ from typing import Any
 import pytest
 
 from httpx import URL, AsyncClient, Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import (
     CertificationModel,
     DirectorModel,
+    GenreModel,
     MovieModel,
     StarModel,
 )
 
 
 MOVIES_URL = "/api/v1/cinema/movies/"
+GENRES_URL = "/api/v1/cinema/genres/"
 NOT_FOUND_DETAIL = "No movies found."
 DEFAULT_ORDER = [
     "Inception",
@@ -35,6 +38,12 @@ async def catalog_movies(db_session: AsyncSession) -> None:
     bale = StarModel(name="Christian Bale")
     de_niro = StarModel(name="Robert De Niro")
     ruffalo = StarModel(name="Mark Ruffalo")
+    drama = GenreModel(name="Drama")
+    action = GenreModel(name="Action")
+    mystery = GenreModel(name="Mystery")
+    science_fiction = GenreModel(name="Science Fiction")
+    crime = GenreModel(name="Crime")
+    thriller = GenreModel(name="Thriller")
 
     movies = [
         {
@@ -46,6 +55,7 @@ async def catalog_movies(db_session: AsyncSession) -> None:
             "description": "Allied soldiers wait for rescue on a beach.",
             "directors": [nolan],
             "stars": [hardy],
+            "genres": [drama, action],
         },
         {
             "name": "The Prestige",
@@ -56,6 +66,7 @@ async def catalog_movies(db_session: AsyncSession) -> None:
             "description": "Two rival magicians fight over a trick.",
             "directors": [nolan],
             "stars": [bale],
+            "genres": [drama, mystery],
         },
         {
             "name": "Inception",
@@ -66,6 +77,7 @@ async def catalog_movies(db_session: AsyncSession) -> None:
             "description": "A thief steals secrets through dreams.",
             "directors": [nolan],
             "stars": [dicaprio, hardy],
+            "genres": [action, science_fiction],
         },
         {
             "name": "Goodfellas",
@@ -76,6 +88,7 @@ async def catalog_movies(db_session: AsyncSession) -> None:
             "description": "A young man rises through the ranks of the mob.",
             "directors": [scorsese],
             "stars": [de_niro],
+            "genres": [crime, drama],
         },
         {
             "name": "Shutter Island",
@@ -86,6 +99,7 @@ async def catalog_movies(db_session: AsyncSession) -> None:
             "description": "A marshal investigates a hospital on an island.",
             "directors": [scorsese],
             "stars": [dicaprio, ruffalo],
+            "genres": [mystery, thriller],
         },
     ]
     for movie in movies:
@@ -93,6 +107,18 @@ async def catalog_movies(db_session: AsyncSession) -> None:
             MovieModel(**movie, time=120, certification=certification)
         )
         await db_session.commit()
+
+    db_session.add(GenreModel(name="Western"))
+    await db_session.commit()
+
+
+@pytest.fixture
+async def genre_ids(
+    db_session: AsyncSession,
+    catalog_movies: None,
+) -> dict[str, int]:
+    result = await db_session.execute(select(GenreModel.name, GenreModel.id))
+    return dict(result.all())
 
 
 def movie_names(response: Response) -> list[str]:
@@ -292,6 +318,7 @@ async def test_movie_list_filters(
         pytest.param({"year": 1999}, id="year"),
         pytest.param({"minimum_imdb_rating": 9.5}, id="imdb"),
         pytest.param({"search": "matrix"}, id="search"),
+        pytest.param({"genre_id": 999}, id="unknown_genre"),
     ],
 )
 async def test_movie_list_filters_nothing_found(
@@ -415,6 +442,102 @@ async def test_movie_list_search(
 
 
 @pytest.mark.parametrize(
+    "genre, params, expected_names",
+    [
+        pytest.param(
+            "Drama",
+            {},
+            ["The Prestige", "Goodfellas", "Dunkirk"],
+            id="drama",
+        ),
+        pytest.param(
+            "Action",
+            {},
+            ["Inception", "Dunkirk"],
+            id="action",
+        ),
+        pytest.param(
+            "Mystery",
+            {"year": 2010},
+            ["Shutter Island"],
+            id="genre_and_year",
+        ),
+        pytest.param(
+            "Drama",
+            {"search": "nolan"},
+            ["The Prestige", "Dunkirk"],
+            id="genre_and_search",
+        ),
+        pytest.param(
+            "Drama",
+            {"sort": "-year"},
+            ["Dunkirk", "The Prestige", "Goodfellas"],
+            id="genre_and_sort",
+        ),
+    ],
+)
+async def test_movie_list_genre_filter(
+    client: AsyncClient,
+    genre_ids: dict[str, int],
+    genre: str,
+    params: dict[str, Any],
+    expected_names: list[str],
+) -> None:
+    response = await client.get(
+        MOVIES_URL, params={**params, "genre_id": genre_ids[genre]}
+    )
+
+    assert response.status_code == 200, "Expected status code 200."
+    assert movie_names(response) == expected_names, (
+        f"Wrong movies for the genre {genre}."
+    )
+    assert response.json()["total_items"] == len(expected_names)
+
+
+@pytest.mark.parametrize(
+    "genre, params",
+    [
+        pytest.param("Western", {}, id="genre_without_movies"),
+        pytest.param("Drama", {"year": 2010}, id="genre_and_year"),
+    ],
+)
+async def test_movie_list_genre_filter_nothing_found(
+    client: AsyncClient,
+    genre_ids: dict[str, int],
+    genre: str,
+    params: dict[str, Any],
+) -> None:
+    response = await client.get(
+        MOVIES_URL, params={**params, "genre_id": genre_ids[genre]}
+    )
+
+    assert (
+        response.status_code == 404
+    ), "Expected status code 404 when no movie of the genre matches."
+    assert response.json()["detail"] == NOT_FOUND_DETAIL
+
+
+async def test_movie_list_genre_follow_next_links(
+    client: AsyncClient,
+    genre_ids: dict[str, int],
+) -> None:
+    url = f"{MOVIES_URL}?genre_id={genre_ids['Drama']}&per_page=1"
+    names = []
+
+    for _ in range(10):
+        response = await client.get(url)
+        assert response.status_code == 200, f"Link {url} must work."
+        names.extend(movie_names(response))
+        url = response.json()["next_page"]
+        if url is None:
+            break
+
+    assert names == ["The Prestige", "Goodfellas", "Dunkirk"], (
+        "Following next_page must stay inside the chosen genre."
+    )
+
+
+@pytest.mark.parametrize(
     "param, value",
     [
         pytest.param("page", 0, id="page_zero"),
@@ -424,6 +547,8 @@ async def test_movie_list_search(
         pytest.param("minimum_imdb_rating", -0.1, id="imdb_below_zero"),
         pytest.param("minimum_imdb_rating", 10.1, id="imdb_above_ten"),
         pytest.param("sort", "rating", id="unknown_sort"),
+        pytest.param("genre_id", 0, id="genre_id_zero"),
+        pytest.param("genre_id", "drama", id="genre_id_not_a_number"),
     ],
 )
 async def test_movie_list_invalid_query(
@@ -438,3 +563,35 @@ async def test_movie_list_invalid_query(
         response.status_code == 422
     ), f"Expected status code 422 for {param}={value}."
     assert response.json()["detail"][0]["loc"] == ["query", param]
+
+
+async def test_genre_list_is_public_with_movie_counts(
+    client: AsyncClient,
+    genre_ids: dict[str, int],
+) -> None:
+    expected_counts = [
+        ("Action", 2),
+        ("Crime", 1),
+        ("Drama", 3),
+        ("Mystery", 2),
+        ("Science Fiction", 1),
+        ("Thriller", 1),
+        ("Western", 0),
+    ]
+
+    response = await client.get(GENRES_URL)
+
+    assert response.status_code == 200, "Expected status code 200."
+    assert response.json()["genres"] == [
+        {"id": genre_ids[name], "name": name, "total_movies": total}
+        for name, total in expected_counts
+    ], "Genres must come by name, each with its own movie count."
+
+
+async def test_genre_list_empty(client: AsyncClient) -> None:
+    response = await client.get(GENRES_URL)
+
+    assert (
+        response.status_code == 404
+    ), "Expected status code 404 when there are no genres."
+    assert response.json()["detail"] == "No genres found."
