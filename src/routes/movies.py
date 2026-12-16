@@ -1,7 +1,9 @@
+import math
+
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from sqlalchemy import select, func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
@@ -20,6 +22,8 @@ from schemas import (
     MovieCreateSchema,
     MovieDetailSchema,
     MovieUpdateSchema,
+    MovieListItemSchema,
+    MovieListResponseSchema,
     GenreRequestSchema,
     GenreResponseSchema,
     DirectorRequestSchema,
@@ -30,6 +34,8 @@ from schemas import (
     StarListSchema,
     CertificationRequestSchema,
     CertificationResponseSchema,
+    SortParameter,
+    YEAR_FIRST_FILMS,
 )
 from security.http import moderator_or_admin
 
@@ -214,6 +220,139 @@ async def create_movie(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="An error occurred during movie creation."
         ) from error
+
+
+@router.get(
+    "/movies/",
+    response_model=MovieListResponseSchema,
+    summary="Get a paginated list of movies",
+    description=(
+            "This endpoint retrieves a paginated list of movies from the "
+            "database. Clients can specify the `page` number and the "
+            "number of items per page using `per_page`. The response includes "
+            "details about the movies, total pages, and total items, along "
+            "with links to the previous and next pages if applicable."
+    ),
+    responses={
+        404: {
+            "description": "No movies found.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "No movies found."}
+                }
+            },
+        }
+    }
+)
+async def get_movie_list(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    page: Annotated[
+        int,
+        Query(ge=1, description="Page number (1-based index)")
+    ] = 1,
+    per_page: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=20,
+            description="Number of items per page"
+        ),
+    ] = 10,
+    year: Annotated[
+        int | None,
+        Query(
+            ge=YEAR_FIRST_FILMS,
+            description="Movie release year"
+        )
+    ] = None,
+    minimum_imdb_rating: Annotated[
+        float | None,
+        Query(
+            ge=0,
+            le=10,
+            description="Minimum IMDb rating"
+        )
+    ] = None,
+    sort: Annotated[
+        SortParameter,
+        Query(
+            description=(
+                "Sort by the fields price, year, or "
+                "votes in ASC or DESC order. Prefix "
+                "the field with a <b>minus</b> sign "
+                "for <b>descending</b> order"
+            )
+        )
+    ] = SortParameter.votes_negative
+) -> MovieListResponseSchema:
+    stmt = select(MovieModel)
+
+    if year:
+        stmt = stmt.where(MovieModel.year == year)
+
+    if minimum_imdb_rating:
+        stmt = stmt.where(MovieModel.imdb >= minimum_imdb_rating)
+
+    count_items = await db.execute(
+        select(func.count()).select_from(stmt.subquery())
+    )
+    total_items = count_items.scalar() or 0
+    total_pages = math.ceil(total_items / per_page)
+
+    if total_items == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No movies found."
+        )
+    if page > total_pages:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No movies found."
+        )
+
+    if sort.startswith("-"):
+        stmt = stmt.order_by(getattr(MovieModel, sort[1:]).desc())
+    else:
+        stmt = stmt.order_by(getattr(MovieModel, sort).asc())
+
+    start_item = per_page * page - per_page
+    result = await db.execute(
+        stmt.order_by(MovieModel.id.asc()).offset(start_item).limit(per_page)
+    )
+    movies = result.scalars().all()
+
+    if not movies:
+        raise HTTPException(status_code=404, detail="No movies found.")
+
+    movie_list = [
+        MovieListItemSchema.model_validate(movie)
+        for movie in movies
+    ]
+
+    if page > 1:
+        prev_page = request.url.include_query_params(
+            page=(page - 1), per_page=per_page
+        )
+        prev_page = str(prev_page)
+    else:
+        prev_page = None
+
+    if (total_pages - page) >= 1:
+        next_page = request.url.include_query_params(
+            page=(page + 1), per_page=per_page
+        )
+        next_page = str(next_page)
+    else:
+        next_page = None
+
+    return MovieListResponseSchema(
+        movies=movie_list,
+        prev_page=prev_page,
+        next_page=next_page,
+        total_items=total_items,
+        total_pages=total_pages,
+    )
 
 
 @router.get(
