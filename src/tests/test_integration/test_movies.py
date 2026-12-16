@@ -199,9 +199,6 @@ async def assert_catalog_unchanged(
     ), "A rejected request must not change the movie."
 
 
-# Anonymous
-
-
 @pytest.mark.parametrize("method", WRITE_METHODS)
 async def test_movie_write_routes_reject_anonymous(
     client: AsyncClient,
@@ -251,9 +248,6 @@ async def test_get_movie_not_found(
     )
 
 
-# Regular user
-
-
 @pytest.mark.parametrize("method", WRITE_METHODS)
 async def test_movie_write_routes_reject_user(
     client: AsyncClient,
@@ -273,9 +267,6 @@ async def test_movie_write_routes_reject_user(
         response.status_code == 403
     ), "Expected status code 403 for the user group."
     await assert_catalog_unchanged(db_session, catalog)
-
-
-# Moderator and admin: create
 
 
 @pytest.mark.parametrize(
@@ -434,9 +425,6 @@ async def test_create_movie_invalid_data(
     ), f"Expected status code 422 for an invalid {field}."
     assert response.json()["detail"][0]["loc"] == ["body", field]
     assert await count_movies(db_session) == 2, "No movie must be added."
-
-
-# Moderator: update
 
 
 async def test_update_movie_fields(
@@ -615,9 +603,6 @@ async def test_update_movie_not_found(
     assert (
         response.json()["detail"] == "Movie with the given ID was not found."
     )
-
-
-# Moderator: delete
 
 
 async def test_delete_movie_success(
