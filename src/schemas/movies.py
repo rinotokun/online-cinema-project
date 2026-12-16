@@ -26,6 +26,14 @@ class GenreResponseSchema(BaseSchema):
     id: int
 
 
+class GenreItemResponseSchema(GenreResponseSchema):
+    total_movies: int
+
+
+class GenreListResponseSchema(BaseModel):
+    genres: list[GenreItemResponseSchema]
+
+
 class DirectorRequestSchema(BaseSchema):
     pass
 
@@ -48,10 +56,6 @@ class StarResponseSchema(BaseSchema):
 
 class StarListSchema(BaseModel):
     stars: list[StarResponseSchema]
-
-
-class CertificationRequestSchema(BaseSchema):
-    pass
 
 
 class CertificationResponseSchema(BaseSchema):
