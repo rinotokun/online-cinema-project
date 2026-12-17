@@ -19,7 +19,12 @@ from sqlalchemy import (
     Column,
     Uuid,
 )
-from sqlalchemy.orm import mapped_column, Mapped, relationship
+from sqlalchemy.orm import (
+    Mapped,
+    mapped_column,
+    relationship,
+    query_expression,
+)
 
 from database import Base
 
@@ -155,6 +160,7 @@ class MovieModel(Base):
     gross: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     price: Mapped[Decimal] = mapped_column(DECIMAL(10, 2), nullable=False)
+    avg_rating: Mapped[Optional[float]] = query_expression()
 
     certification_id: Mapped[int] = mapped_column(
         ForeignKey("certifications.id", ondelete="RESTRICT"),
