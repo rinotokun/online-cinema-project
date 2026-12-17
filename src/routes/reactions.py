@@ -44,7 +44,7 @@ router = APIRouter()
                         "movie_not_found": {
                             "summary": "Missing movie",
                             "value": {
-                                "detail": "Movie not found",
+                                "detail": "Movie not found.",
                             },
                         },
                     },
@@ -71,7 +71,7 @@ router = APIRouter()
         },
     },
 )
-async def reaction(
+async def toggle_reaction(
     movie_id: int,
     reaction_data: ReactionRequestSchema,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -86,7 +86,7 @@ async def reaction(
     if not db_movie:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Movie not found"
+            detail="Movie not found."
         )
 
     stmt_reaction = (
@@ -128,3 +128,159 @@ async def reaction(
             reaction=reaction,
             message=message
         )
+
+
+@router.put(
+    "/movies/{movie_id}/rating/",
+    response_model=MessageResponseSchema,
+    summary="Set or update movie rating",
+    description=(
+        "Creates a new rating (1-10) for the specified movie or "
+        "updates the current user's existing rating. Requires an "
+        "authenticated active user."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        404: {
+            "description": "Movie not found.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_not_found": {
+                            "summary": "Missing movie",
+                            "value": {
+                                "detail": "Movie not found.",
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        500: {
+            "description": "Database error while saving rating.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "rating_db_error": {
+                            "summary": "Failed to persist rating",
+                            "value": {
+                                "detail": (
+                                    "An error occurred while changing "
+                                    "the rating."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+)
+async def set_rating(
+    movie_id: int,
+    rating_data: RatingRequestSchema,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel, Depends(get_current_user)]
+) -> MessageResponseSchema:
+    result_movie = await db.execute(
+        select(MovieModel)
+        .where(MovieModel.id == movie_id)
+    )
+    db_movie = result_movie.scalar_one_or_none()
+
+    if not db_movie:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found."
+        )
+
+    stmt_rating = (
+        select(RatingModel)
+        .where(
+            (RatingModel.movie_id == db_movie.id),
+            (RatingModel.user_id == current_user.id)
+        )
+    )
+    result_rating = await db.execute(stmt_rating)
+    db_rating = result_rating.scalar_one_or_none()
+
+    try:
+        if db_rating:
+            db_rating.rating = rating_data.rating
+        else:
+            db_rating = RatingModel(
+                rating=rating_data.rating,
+                movie_id=movie_id,
+                user_id=current_user.id
+            )
+            db.add(db_rating)
+        await db.commit()
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while changing the rating."
+        ) from error
+    else:
+        return MessageResponseSchema(
+            message=f"You rated this movie {rating_data.rating}."
+        )
+
+
+@router.delete(
+    "/movies/{movie_id}/rating/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete movie rating",
+    description=(
+        "Deletes the current user's rating for the specified movie. "
+        "Requires an authenticated active user."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        404: {
+            "description": "Movie not found.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_not_found": {
+                            "summary": "Movie not found.",
+                            "value": {
+                                "detail": (
+                                    "Movie not found."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+)
+async def delete_rating(
+    movie_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel, Depends(get_current_user)]
+) -> None:
+    stmt = select(MovieModel).where(MovieModel.id == movie_id)
+    result = await db.execute(stmt)
+    db_movie = result.scalar_one_or_none()
+
+    if not db_movie:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found."
+        )
+
+    stmt_rating = (
+        select(RatingModel)
+        .where(
+            (RatingModel.movie_id == db_movie.id),
+            (RatingModel.user_id == current_user.id)
+        )
+    )
+    result_rating = await db.execute(stmt_rating)
+    db_rating = result_rating.scalar_one_or_none()
+
+    if db_rating:
+        await db.delete(db_rating)
+        await db.commit()
