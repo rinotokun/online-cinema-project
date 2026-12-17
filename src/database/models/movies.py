@@ -203,7 +203,7 @@ class MovieModel(Base):
         )
 
 
-class ReactionEnum(str, enum.Enum):
+class ReactionEnum(enum.StrEnum):
     LIKE = "like"
     DISLIKE = "dislike"
 

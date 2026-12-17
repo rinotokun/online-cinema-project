@@ -1,6 +1,11 @@
 from fastapi import FastAPI
 
-from routes import accounts_router, admin_router, movies_router
+from routes import (
+    accounts_router,
+    admin_router,
+    movies_router,
+    reactions_router,
+)
 
 app = FastAPI()
 
@@ -20,6 +25,11 @@ app.include_router(
     movies_router,
     prefix=f"{api_version_prefix}/cinema",
     tags=["movies"]
+)
+app.include_router(
+    reactions_router,
+    prefix=f"{api_version_prefix}/cinema",
+    tags=["reactions"]
 )
 
 
