@@ -27,7 +27,49 @@ router = APIRouter()
 
 @router.post(
     "/movies/{movie_id}/reaction/",
-    response_model=ReactionResponseSchema
+    response_model=ReactionResponseSchema,
+    summary="Toggle or set movie reaction",
+    description=(
+        "Sets a reaction for the specified movie, updates it if "
+        "different, or removes it if the same reaction is sent again. "
+        "Requires an authenticated active user."
+    ),
+    responses={
+        401: UNAUTHORIZED_RESPONSE,
+        404: {
+            "description": "Movie not found.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_not_found": {
+                            "summary": "Missing movie",
+                            "value": {
+                                "detail": "Movie not found",
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        500: {
+            "description": "Database error while saving reaction.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "reaction_db_error": {
+                            "summary": "Failed to persist reaction",
+                            "value": {
+                                "detail": (
+                                    "An error occurred while changing "
+                                    "the reaction."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
 )
 async def reaction(
     movie_id: int,
