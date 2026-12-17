@@ -16,6 +16,9 @@ from database.models.movies import (
     StarModel,
     CertificationModel,
     MovieModel,
+    ReactionEnum,
+    ReactionModel,
+    RatingModel,
 )
 from database.validators import accounts as accounts_validators
 

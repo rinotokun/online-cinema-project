@@ -1,14 +1,18 @@
+import enum
+
 from decimal import Decimal
 from typing import Optional
 
 import uuid as uuid_pkg
 
 from sqlalchemy import (
+    CheckConstraint,
     String,
     Float,
     Text,
     DECIMAL,
     UniqueConstraint,
+    Enum,
     Integer,
     ForeignKey,
     Table,
@@ -197,3 +201,62 @@ class MovieModel(Base):
             f"<Movie(name={self.name!r}, release_year={self.year!r}, "
             f"imdb={self.imdb!r})>"
         )
+
+
+class ReactionEnum(str, enum.Enum):
+    LIKE = "like"
+    DISLIKE = "dislike"
+
+
+class ReactionModel(Base):
+    __tablename__ = "reactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    reaction: Mapped[ReactionEnum] = mapped_column(
+        Enum(
+            ReactionEnum,
+            values_callable=lambda enum_cls: [item.value for item in enum_cls]
+        ),
+        nullable=False
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "movie_id",
+            name="unique_user_movie_constraint"
+        ),
+    )
+
+
+class RatingModel(Base):
+    __tablename__ = "ratings"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False,)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "movie_id",
+            name="unique_user_rating_constraint"
+        ),
+        CheckConstraint(
+            "rating BETWEEN 1 AND 10",
+            name="ck_rating_between_1_to_10"
+        ),
+    )
