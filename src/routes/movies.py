@@ -78,7 +78,7 @@ async def get_obj_list(
         "Prevents duplicate entries with the same name, release year, "
         "and runtime."
     ),
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(moderator_or_admin)],
     responses={
         400: {
@@ -427,7 +427,8 @@ async def get_movie_by_id(
 
     if not movie:
         raise HTTPException(
-            status_code=404, detail="Movie with the given ID was not found."
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie with the given ID was not found."
         )
 
     return MovieDetailSchema.model_validate(movie)
@@ -660,7 +661,7 @@ async def delete_movie(
 
     if not movie:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Movie with the given ID was not found."
         )
 
