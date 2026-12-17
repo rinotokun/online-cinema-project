@@ -34,3 +34,8 @@ from schemas.movies import (
     SortParameter,
     YEAR_FIRST_FILMS,
 )
+from schemas.reactions import (
+    ReactionRequestSchema,
+    ReactionResponseSchema,
+    RatingRequestSchema,
+)

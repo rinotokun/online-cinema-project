@@ -1,21 +1,30 @@
+import enum
+
 from decimal import Decimal
 from typing import Optional
 
 import uuid as uuid_pkg
 
 from sqlalchemy import (
+    CheckConstraint,
     String,
     Float,
     Text,
     DECIMAL,
     UniqueConstraint,
+    Enum,
     Integer,
     ForeignKey,
     Table,
     Column,
     Uuid,
 )
-from sqlalchemy.orm import mapped_column, Mapped, relationship
+from sqlalchemy.orm import (
+    Mapped,
+    mapped_column,
+    relationship,
+    query_expression,
+)
 
 from database import Base
 
@@ -151,6 +160,7 @@ class MovieModel(Base):
     gross: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     price: Mapped[Decimal] = mapped_column(DECIMAL(10, 2), nullable=False)
+    avg_rating: Mapped[Optional[float]] = query_expression()
 
     certification_id: Mapped[int] = mapped_column(
         ForeignKey("certifications.id", ondelete="RESTRICT"),
@@ -197,3 +207,62 @@ class MovieModel(Base):
             f"<Movie(name={self.name!r}, release_year={self.year!r}, "
             f"imdb={self.imdb!r})>"
         )
+
+
+class ReactionEnum(enum.StrEnum):
+    LIKE = "like"
+    DISLIKE = "dislike"
+
+
+class ReactionModel(Base):
+    __tablename__ = "reactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    reaction: Mapped[ReactionEnum] = mapped_column(
+        Enum(
+            ReactionEnum,
+            values_callable=lambda enum_cls: [item.value for item in enum_cls]
+        ),
+        nullable=False
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "movie_id",
+            name="unique_user_movie_constraint"
+        ),
+    )
+
+
+class RatingModel(Base):
+    __tablename__ = "ratings"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False,)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "movie_id",
+            name="unique_user_rating_constraint"
+        ),
+        CheckConstraint(
+            "rating BETWEEN 1 AND 10",
+            name="ck_rating_between_1_to_10"
+        ),
+    )

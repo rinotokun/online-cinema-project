@@ -120,6 +120,7 @@ class MovieDetailSchema(MovieBaseSchema):
     genres: list[GenreResponseSchema]
     directors: list[DirectorResponseSchema]
     stars: list[StarResponseSchema]
+    avg_rating: Optional[float] = None
 
 
 class MovieListItemSchema(BaseModel):

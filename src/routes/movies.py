@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from sqlalchemy import select, func, or_
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import joinedload, selectinload, with_expression
 
 from database import (
     Base,
@@ -15,6 +15,7 @@ from database import (
     StarModel,
     CertificationModel,
     MovieModel,
+    RatingModel,
     get_db,
 )
 from routes.responses import FORBIDDEN_RESPONSE, UNAUTHORIZED_RESPONSE
@@ -78,7 +79,7 @@ async def get_obj_list(
         "Prevents duplicate entries with the same name, release year, "
         "and runtime."
     ),
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(moderator_or_admin)],
     responses={
         400: {
@@ -392,8 +393,10 @@ async def get_movie_list(
         "Fetch detailed information about a specific movie by its unique ID. "
         "This endpoint retrieves all available details for the movie, such as "
         "its name, year, runtime and IMDb rating, together with its "
-        "certification, genres, directors and stars. If the movie with "
-        "the given ID is not found, a 404 error will be returned."
+        "certification, genres, directors and stars. The response also "
+        "includes avg_rating: the average of user ratings rounded to one "
+        "decimal place, or null if the movie has not been rated yet. If the "
+        "movie with the given ID is not found, a 404 error will be returned."
     ),
     responses={
         404: {
@@ -412,6 +415,12 @@ async def get_movie_by_id(
     movie_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> MovieDetailSchema:
+    avg_subq = (
+        select(func.round(func.avg(RatingModel.rating), 1))
+        .where(RatingModel.movie_id == movie_id)
+        .scalar_subquery()
+    )
+
     stmt = (
         select(MovieModel)
         .options(
@@ -419,6 +428,7 @@ async def get_movie_by_id(
             selectinload(MovieModel.genres),
             selectinload(MovieModel.directors),
             selectinload(MovieModel.stars),
+            with_expression(MovieModel.avg_rating, avg_subq),
         )
         .where(MovieModel.id == movie_id)
     )
@@ -427,7 +437,8 @@ async def get_movie_by_id(
 
     if not movie:
         raise HTTPException(
-            status_code=404, detail="Movie with the given ID was not found."
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie with the given ID was not found."
         )
 
     return MovieDetailSchema.model_validate(movie)
@@ -660,7 +671,7 @@ async def delete_movie(
 
     if not movie:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Movie with the given ID was not found."
         )
 
