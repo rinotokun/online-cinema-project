@@ -39,3 +39,7 @@ from schemas.reactions import (
     ReactionResponseSchema,
     RatingRequestSchema,
 )
+from schemas.comments import (
+    CommentRequestSchema,
+    CommentResponseSchema,
+)
