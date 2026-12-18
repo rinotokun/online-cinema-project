@@ -1,7 +1,13 @@
 from datetime import datetime, timezone
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, status, HTTPException
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    status,
+)
 from fastapi.requests import Request
 from sqlalchemy import select, delete
 from sqlalchemy.exc import SQLAlchemyError
@@ -85,6 +91,7 @@ router = APIRouter()
 async def register_user(
     user_data: UserRegistrationRequestSchema,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     email_sender: Annotated[
         EmailSenderInterface, Depends(get_accounts_email_notificator)
@@ -139,8 +146,10 @@ async def register_user(
             email=new_user.email, token=activation_token.token
         )
 
-        await email_sender.send_activation_email(
-            new_user.email, activation_link
+        background_tasks.add_task(
+            email_sender.send_activation_email,
+            new_user.email,
+            activation_link,
         )
         return UserRegistrationResponseSchema.model_validate(new_user)
 
@@ -186,6 +195,7 @@ async def register_user(
 async def activate_account(
     activation_data: UserActivationRequestSchema,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[BaseAppSettings, Depends(get_settings)],
     email_sender: Annotated[
@@ -231,9 +241,10 @@ async def activate_account(
 
     login_link = request.app.url_path_for("login_user")
 
-    await email_sender.send_activation_complete_email(
+    background_tasks.add_task(
+        email_sender.send_activation_complete_email,
         str(activation_data.email),
-        login_link.make_absolute_url(settings.BASE_APP_URL)
+        login_link.make_absolute_url(settings.BASE_APP_URL),
     )
 
     return MessageResponseSchema(
@@ -275,6 +286,7 @@ async def activate_account(
 async def resend_activate_account_token(
     data: ResendActivationRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     email_sender: Annotated[
         EmailSenderInterface, Depends(get_accounts_email_notificator)
@@ -308,7 +320,11 @@ async def resend_activate_account_token(
         settings.BASE_APP_URL
     ).include_query_params(email=user.email, token=activation_token.token)
 
-    await email_sender.send_activation_email(str(data.email), activation_link)
+    background_tasks.add_task(
+        email_sender.send_activation_email,
+        str(data.email),
+        activation_link,
+    )
 
     return MessageResponseSchema(
         message=(
@@ -333,6 +349,7 @@ async def resend_activate_account_token(
 async def request_password_reset_token(
     data: PasswordResetRequestSchema,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     email_sender: Annotated[
         EmailSenderInterface,
@@ -370,9 +387,10 @@ async def request_password_reset_token(
         )
     )
 
-    await email_sender.send_password_reset_email(
+    background_tasks.add_task(
+        email_sender.send_password_reset_email,
         str(data.email),
-        password_reset_complete_link
+        password_reset_complete_link,
     )
 
     return MessageResponseSchema(
@@ -434,6 +452,7 @@ async def request_password_reset_token(
 async def reset_password(
     data: PasswordResetCompleteRequestSchema,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     email_sender: Annotated[
         EmailSenderInterface,
@@ -492,9 +511,10 @@ async def reset_password(
 
     login_link = request.app.url_path_for("login_user")
 
-    await email_sender.send_password_reset_complete_email(
+    background_tasks.add_task(
+        email_sender.send_password_reset_complete_email,
         str(data.email),
-        login_link.make_absolute_url(settings.BASE_APP_URL)
+        login_link.make_absolute_url(settings.BASE_APP_URL),
     )
 
     return MessageResponseSchema(message="Password reset successfully.")

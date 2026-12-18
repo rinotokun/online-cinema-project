@@ -1,0 +1,26 @@
+<html lang="">
+<head>
+  <title>Your Comment Was Liked</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f4f4; font-family: Arial, sans-serif;">
+<div style="border: 1px solid #e0e0e0; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            padding: 20px; max-width: 480px; margin: 40px auto; background-color: #ffffff; color: #333333;">
+  <h2 style="color: #E91E63; text-align: center; margin: 0 0 20px; font-size: 24px; font-weight: bold;">
+    Someone Liked Your Comment!
+  </h2>
+  <p style="margin: 10px 0; line-height: 1.6; font-size: 16px;">
+    User <strong id="liker_id" style="color: #E91E63;">#{{ liker_id }}</strong> liked your comment
+    on the movie <strong id="movie_name" style="color: #E91E63;">{{ movie_name | e }}</strong>.
+  </p>
+  <p style="margin: 10px 0; line-height: 1.6; font-size: 16px; color: #666666;">
+    You received this email because you are the author of the comment.
+  </p>
+  <p style="margin: 20px 0 10px; line-height: 1.6; font-size: 16px;">
+    Regards,
+  </p>
+  <p style="margin: 0; font-style: italic; font-size: 16px; color: #E91E63;">
+    The Mate team
+  </p>
+</div>
+</body>
+</html>

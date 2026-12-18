@@ -20,6 +20,8 @@ from database.models.movies import (
     ReactionModel,
     RatingModel,
     FavoriteMovieModel,
+    CommentModel,
+    CommentLikeModel,
 )
 from database.validators import accounts as accounts_validators
 

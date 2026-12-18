@@ -1,5 +1,6 @@
 import enum
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -12,12 +13,14 @@ from sqlalchemy import (
     Text,
     DECIMAL,
     UniqueConstraint,
+    DateTime,
     Enum,
     Integer,
     ForeignKey,
     Table,
     Column,
     Uuid,
+    func
 )
 from sqlalchemy.orm import (
     Mapped,
@@ -285,5 +288,49 @@ class FavoriteMovieModel(Base):
             "user_id",
             "movie_id",
             name="unique_user_favorite_movie_constraint"
+        ),
+    )
+
+
+class CommentModel(Base):
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+    total_replies: Mapped[Optional[int]] = query_expression()
+
+    parent_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"), nullable=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), nullable=False
+    )
+
+
+class CommentLikeModel(Base):
+    __tablename__ = "comment_likes"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    comment_id: Mapped[int] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "comment_id",
+            name="unique_user_comment_likes_constraint"
         ),
     )
