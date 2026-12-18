@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,8 +12,7 @@ from database import (
     MovieModel,
     get_db,
 )
-
-from routes.responses import FORBIDDEN_RESPONSE, UNAUTHORIZED_RESPONSE
+from routes.responses import UNAUTHORIZED_RESPONSE
 from schemas import (
     ReactionRequestSchema,
     ReactionResponseSchema,

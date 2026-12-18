@@ -32,7 +32,7 @@ from schemas.movies import (
     MovieListItemSchema,
     MovieListResponseSchema,
     SortParameter,
-    YEAR_FIRST_FILMS,
+    MovieFilterParams,
 )
 from schemas.reactions import (
     ReactionRequestSchema,

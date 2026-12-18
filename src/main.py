@@ -5,6 +5,7 @@ from routes import (
     admin_router,
     movies_router,
     reactions_router,
+    favorites_router,
 )
 
 app = FastAPI()
@@ -30,6 +31,11 @@ app.include_router(
     reactions_router,
     prefix=f"{api_version_prefix}/cinema",
     tags=["reactions"]
+)
+app.include_router(
+    favorites_router,
+    prefix=f"{api_version_prefix}/favorites",
+    tags=["favorites"]
 )
 
 
