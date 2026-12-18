@@ -1,6 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status, HTTPException
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    status,
+)
 from fastapi.requests import Request
 from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -204,6 +210,7 @@ async def change_user_group(
 async def manual_account_activation(
     user_id: int,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[BaseAppSettings, Depends(get_settings)],
     email_sender: Annotated[
@@ -241,9 +248,10 @@ async def manual_account_activation(
         ) from error
     else:
         login_link = request.app.url_path_for("login_user")
-        await email_sender.send_activation_complete_email(
+        background_tasks.add_task(
+            email_sender.send_activation_complete_email,
             str(db_user.email),
-            login_link.make_absolute_url(settings.BASE_APP_URL)
+            login_link.make_absolute_url(settings.BASE_APP_URL),
         )
 
         return MessageResponseSchema(
