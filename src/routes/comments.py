@@ -1,7 +1,6 @@
 import math
 
 from datetime import datetime, timezone
-from operator import is_
 from typing import Annotated
 
 from fastapi import (
@@ -32,7 +31,8 @@ from schemas import (
     CommentResponseSchema,
     CommentRequestSchema,
     CommentListItemSchema,
-    CommentListResponseSchema
+    CommentListResponseSchema,
+    MessageResponseSchema
 )
 from security.http import get_current_user
 
@@ -658,3 +658,177 @@ async def get_replies_list(
         total_pages=total_pages,
         total_items=total_items
     )
+
+
+@router.post(
+    "/movies/{movie_id}/comments/{comment_id}/like/",
+    response_model=MessageResponseSchema,
+    summary="Like or unlike a comment",
+    description=(
+        "Toggles the current user's like on the specified comment or "
+        "reply: the first call adds a like, the next one removes it. "
+        "The comment must belong to the movie in the path, otherwise it "
+        "is treated as not found. When a like is added, the author of the "
+        "comment is notified by email in the background, unless they like "
+        "their own comment; removing a like sends nothing. If two requests "
+        "add the same like at once, only one is saved and the other gets "
+        "a message that the comment is already liked. "
+        "Requires an authenticated active user."
+    ),
+    responses={
+        200: {
+            "description": "The like has been added or removed.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "liked": {
+                            "summary": "Like added",
+                            "value": {"message": "You liked a comment."},
+                        },
+                        "unliked": {
+                            "summary": "Like removed",
+                            "value": {
+                                "message": (
+                                    "You removed your like from the "
+                                    "comment."
+                                ),
+                            },
+                        },
+                        "already_liked": {
+                            "summary": "Saved by a parallel request",
+                            "value": {
+                                "message": (
+                                    "You have already liked this comment."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        401: UNAUTHORIZED_RESPONSE,
+        404: {
+            "description": (
+                "Movie not found, or the comment does not exist or "
+                "belongs to another movie."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_not_found": {
+                            "summary": "Missing movie",
+                            "value": {"detail": "Movie not found."},
+                        },
+                        "comment_not_found": {
+                            "summary": "Missing comment or another movie",
+                            "value": {"detail": "Comment not found."},
+                        },
+                    },
+                },
+            },
+        },
+        500: {
+            "description": "Database error while saving or removing the like.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "like_db_error": {
+                            "summary": "Failed to update the like",
+                            "value": {
+                                "detail": (
+                                    "An error occurred while you were "
+                                    "liking."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+)
+async def toggle_like_comment(
+    movie_id: int,
+    comment_id: int,
+    background_tasks: BackgroundTasks,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[UserModel, Depends(get_current_user)],
+    email_sender: Annotated[
+        EmailSenderInterface,
+        Depends(get_accounts_email_notificator)
+    ],
+) -> MessageResponseSchema:
+    result_movie = await db.execute(
+        select(MovieModel)
+        .where(MovieModel.id == movie_id)
+    )
+    db_movie = result_movie.scalar_one_or_none()
+
+    if not db_movie:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Movie not found."
+        )
+
+    result_comment = await db.execute(
+        select(CommentModel)
+        .where(CommentModel.id == comment_id)
+    )
+    db_comment = result_comment.scalar_one_or_none()
+
+    if not db_comment or db_comment.movie_id != db_movie.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Comment not found."
+        )
+
+    result_user = await db.execute(
+        select(UserModel)
+        .where(UserModel.id == db_comment.user_id)
+    )
+    db_user = result_user.scalar_one()
+
+    result_comment_like = await db.execute(
+        select(CommentLikeModel)
+        .where(
+            CommentLikeModel.user_id == current_user.id,
+            CommentLikeModel.comment_id == db_comment.id
+        )
+    )
+    db_comment_like = result_comment_like.scalar_one_or_none()
+    message = "You liked a comment."
+    is_new_like = False
+
+    try:
+        if db_comment_like:
+            await db.delete(db_comment_like)
+            message = "You removed your like from the comment."
+        else:
+            db_comment_like = CommentLikeModel(
+                user_id=current_user.id,
+                comment_id=db_comment.id
+            )
+            is_new_like = True
+            db.add(db_comment_like)
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        return MessageResponseSchema(
+            message="You have already liked this comment."
+        )
+    except SQLAlchemyError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while you were liking."
+        ) from error
+    else:
+        if is_new_like and db_user.id != current_user.id:
+            background_tasks.add_task(
+                email_sender.send_comment_like_email,
+                str(db_user.email),
+                current_user.id,
+                db_movie.name
+            )
+
+        return MessageResponseSchema(message=message)
