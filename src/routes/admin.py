@@ -214,7 +214,8 @@ async def manual_account_activation(
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[BaseAppSettings, Depends(get_settings)],
     email_sender: Annotated[
-        EmailSenderInterface, Depends(get_accounts_email_notificator)
+        EmailSenderInterface,
+        Depends(get_accounts_email_notificator)
     ],
 ) -> MessageResponseSchema:
     result_user = await db.execute(
