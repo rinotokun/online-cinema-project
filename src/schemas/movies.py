@@ -154,3 +154,39 @@ class SortParameter(StrEnum):
     price_negative = "-price"
     year_negative = "-year"
     votes_negative = "-votes"
+
+
+class MovieFilterParams(BaseModel):
+    year: int | None = Field(
+        None,
+        ge=YEAR_FIRST_FILMS,
+        description="Movie release year"
+    )
+    minimum_imdb_rating: float | None = Field(
+        None,
+        ge=0,
+        le=10,
+        description="Minimum IMDb rating"
+    )
+    sort: SortParameter = Field(
+        SortParameter.votes_negative,
+        description=(
+            "Sort by the fields `price`, `year`, or "
+            "`votes` in ASC or DESC order. Prefix "
+            "the field with a <b>minus</b> sign "
+            "for <b>descending</b> order"
+        )
+    )
+    search: str | None = Field(
+        None,
+        description=(
+            "A parameter for searching for a substring "
+            "within the `name`, `description`, `stars`, "
+            "and `directors` fields of the `MovieModel` model."
+        )
+    )
+    genre_id: int | None = Field(
+        None,
+        gt=0,
+        description="Filtering films by genre ID"
+    )
