@@ -57,9 +57,33 @@ router = APIRouter()
     "/register/",
     response_model=UserRegistrationResponseSchema,
     summary="User Registration",
-    description="Register a new user with an email and password.",
+    description=(
+        "Registers a new user with an email and a password. The email is "
+        "stored in lower case and must be unique. The password must have "
+        "at least 8 characters, an uppercase and a lowercase letter, a "
+        "digit and one of the special characters @ $ ! % * ? # &. "
+        "The account is created inactive in the default user group, and "
+        "an activation email with a link valid for one day is sent in "
+        "the background. Public, no authentication required."
+    ),
     status_code=status.HTTP_201_CREATED,
     responses={
+        201: {
+            "description": "The account has been created and is inactive.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "user_registered": {
+                            "summary": "New user",
+                            "value": {
+                                "id": 1,
+                                "email": "viewer@example.com",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         409: {
             "description": "Conflict - User with this email already exists.",
             "content": {
@@ -159,10 +183,31 @@ async def register_user(
     response_model=MessageResponseSchema,
     summary="Activate User Account",
     description=(
-        "Activate a user's account using their email and activation token."
+        "Activates a user's account using their email and the activation "
+        "token from the registration email. The token is valid for one "
+        "day and is deleted after use; an expired token is removed and "
+        "rejected. A confirmation email with a login link is sent in "
+        "the background. Public, no authentication required."
     ),
     status_code=status.HTTP_200_OK,
     responses={
+        200: {
+            "description": "The account has been activated.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "account_activated": {
+                            "summary": "Account activated",
+                            "value": {
+                                "message": (
+                                    "User account activated successfully."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
         400: {
             "description": (
                 "Bad Request - The activation token "
@@ -260,7 +305,10 @@ async def activate_account(
         "Allows a user to request a new account activation token. "
         "If the user exists and is not yet active, previous "
         "activation tokens are invalidated, "
-        "a new token is generated, and an activation email is sent."
+        "a new token is generated, and an activation email is sent. "
+        "The response is the same whether or not the email is "
+        "registered, so the endpoint does not reveal which emails exist. "
+        "Public, no authentication required."
     ),
     status_code=status.HTTP_200_OK,
     responses={
@@ -342,9 +390,34 @@ async def resend_activate_account_token(
             "Allows a user to request a password reset "
             "token. If the user exists and is active, "
             "a new token will be generated and any existing "
-            "tokens will be invalidated."
+            "tokens will be invalidated. The response is the same "
+            "whether or not the email is registered. Public, no "
+            "authentication required."
     ),
     status_code=status.HTTP_200_OK,
+    responses={
+        200: {
+            "description": (
+                "Generic confirmation returned regardless of whether "
+                "the email is registered and active."
+            ),
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "reset_requested": {
+                            "summary": "Instructions will be sent",
+                            "value": {
+                                "message": (
+                                    "If you are registered, you will "
+                                    "receive an email with instructions."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
 )
 async def request_password_reset_token(
     data: PasswordResetRequestSchema,
@@ -405,9 +478,30 @@ async def request_password_reset_token(
     "/reset-password/complete/",
     response_model=MessageResponseSchema,
     summary="Reset User Password",
-    description="Reset a user's password if a valid token is provided.",
+    description=(
+        "Sets a new password for an active user when the email and the "
+        "reset token from the password reset email match. The new "
+        "password follows the same strength rules as at registration. "
+        "The token is deleted after use. Public, no authentication "
+        "required."
+    ),
     status_code=status.HTTP_200_OK,
     responses={
+        200: {
+            "description": "The password has been changed.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "password_reset": {
+                            "summary": "Password reset",
+                            "value": {
+                                "message": "Password reset successfully.",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         400: {
             "description": (
                 "Bad Request - The provided email or token is invalid, "
@@ -524,9 +618,39 @@ async def reset_password(
     "/login/",
     response_model=UserLoginResponseSchema,
     summary="User Login",
-    description="Authenticate a user and return access and refresh tokens.",
+    description=(
+        "Authenticates a user by email and password and returns an access "
+        "token and a refresh token. Send the access token in the "
+        "Authorization header as Bearer <token>; use the refresh token to "
+        "get a new access token or to log out. The refresh token is "
+        "valid for 7 days. Inactive accounts are rejected with 403. "
+        "Public, no authentication required."
+    ),
     status_code=status.HTTP_201_CREATED,
     responses={
+        201: {
+            "description": "The user is authenticated.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "logged_in": {
+                            "summary": "Access and refresh tokens",
+                            "value": {
+                                "access_token": (
+                                    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+                                    ".eyJ1c2VyX2lkIjoxfQ.access-signature"
+                                ),
+                                "refresh_token": (
+                                    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+                                    ".eyJ1c2VyX2lkIjoxfQ.refresh-signature"
+                                ),
+                                "token_type": "bearer",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         401: {
             "description": "Unauthorized - Invalid email or password.",
             "content": {
@@ -618,9 +742,34 @@ async def login_user(
     "/refresh/",
     response_model=TokenRefreshResponseSchema,
     summary="Refresh Access Token",
-    description="Refresh the access token using a valid refresh token.",
+    description=(
+        "Issues a new access token for a valid refresh token that was "
+        "returned by login and has not been revoked by logout or a "
+        "password change. The refresh token itself stays the same. "
+        "Public, no authentication required: the refresh token in the "
+        "body is the credential."
+    ),
     status_code=status.HTTP_200_OK,
     responses={
+        200: {
+            "description": "A new access token has been issued.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "token_refreshed": {
+                            "summary": "New access token",
+                            "value": {
+                                "access_token": (
+                                    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+                                    ".eyJ1c2VyX2lkIjoxfQ.new-signature"
+                                ),
+                                "token_type": "bearer",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         400: {
             "description": (
                 "Bad Request - The provided refresh "
@@ -707,10 +856,29 @@ async def refresh_access_token(
     summary="Get Current User",
     description=(
         "Retrieves details of the currently authenticated active user "
-        "based on the provided access token."
+        "based on the provided access token: id, email and group "
+        "(user, moderator or admin). Requires an authenticated active "
+        "user."
     ),
     status_code=status.HTTP_200_OK,
     responses={
+        200: {
+            "description": "The current user.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "current_user": {
+                            "summary": "Regular user",
+                            "value": {
+                                "id": 1,
+                                "email": "viewer@example.com",
+                                "group": "user",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
     },
 )
@@ -726,7 +894,9 @@ async def get_user_info(
     summary="Logout User",
     description=(
         "Validates the provided refresh token and revokes it by deleting "
-        "the corresponding token record from the database."
+        "the corresponding token record from the database. The access "
+        "token stays valid until it expires. Public, no authentication "
+        "required: the refresh token in the body is the credential."
     ),
     responses={
         400: {
@@ -778,9 +948,27 @@ async def logout_user(
     description=(
         "Changes the authenticated user's password after verifying "
         "the current password, and revokes all existing refresh tokens "
-        "for the user."
+        "for the user, so every device has to log in again. The new "
+        "password follows the strength rules from registration, must "
+        "match its confirmation and must differ from the old one. "
+        "Requires an authenticated active user."
     ),
     responses={
+        200: {
+            "description": "The password has been changed.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "password_changed": {
+                            "summary": "Password changed",
+                            "value": {
+                                "message": "Password changed successfully.",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         400: {
             "description": (
                 "Bad Request – The provided current password does not match."

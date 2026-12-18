@@ -62,6 +62,9 @@ class Settings(BaseAppSettings):
     SECRET_KEY_REFRESH: str
     JWT_SIGNING_ALGORITHM: str
 
+    DOCS_USERNAME: str
+    DOCS_PASSWORD: str
+
 
 class TestingSettings(BaseAppSettings):
     PATH_TO_DB: str = ":memory:"
@@ -69,3 +72,5 @@ class TestingSettings(BaseAppSettings):
     SECRET_KEY_REFRESH: str = "SECRET_KEY_REFRESH"
     JWT_SIGNING_ALGORITHM: str = "HS256"
     CELERY_BROKER_URL: str = "CELERY_BROKER_URL"
+    DOCS_USERNAME: str = "docs_user"
+    DOCS_PASSWORD: str = "docs_password"

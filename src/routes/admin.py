@@ -37,9 +37,27 @@ router = APIRouter()
     description=(
         "Changes the group of a specified user. "
         "Accessible only to users with the `ADMIN` group. "
-        "An administrator cannot change their own group."
+        "An administrator cannot change their own group. The group is "
+        "one of user, moderator or admin."
     ),
     responses={
+        200: {
+            "description": "The user with the new group.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "group_changed": {
+                            "summary": "User promoted to moderator",
+                            "value": {
+                                "id": 2,
+                                "email": "editor@example.com",
+                                "group": "moderator",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         400: {
             "description": "Invalid request or attempt to change own group",
             "content": {
@@ -155,6 +173,23 @@ async def change_user_group(
         "link. Accessible only to administrators."
     ),
     responses={
+        200: {
+            "description": "The account has been activated.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "account_activated": {
+                            "summary": "Account activated",
+                            "value": {
+                                "message": (
+                                    "User account activated successfully."
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
         400: {
             "description": "User account is already active",
             "content": {
