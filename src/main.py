@@ -7,9 +7,10 @@ from routes import (
     reactions_router,
     favorites_router,
     comments_router,
+    docs_router,
 )
 
-app = FastAPI()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 api_version_prefix = "/api/v1"
 
@@ -43,6 +44,7 @@ app.include_router(
     prefix=f"{api_version_prefix}/cinema",
     tags=["comments"]
 )
+app.include_router(docs_router)
 
 
 @app.get("/")
