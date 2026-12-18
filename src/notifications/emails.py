@@ -23,6 +23,8 @@ class EmailSender(EmailSenderInterface):
         activation_complete_email_template_name: str,
         password_email_template_name: str,
         password_complete_email_template_name: str,
+        comment_reply_template_name: str,
+        comment_like_template_name: str,
     ) -> None:
         self._hostname = hostname
         self._port = port
@@ -37,6 +39,8 @@ class EmailSender(EmailSenderInterface):
         self._password_complete_email_template_name = (
             password_complete_email_template_name
         )
+        self._comment_reply_template_name = comment_reply_template_name
+        self._comment_like_template_name = comment_like_template_name
 
         self._env = Environment(loader=FileSystemLoader(template_dir))
 
@@ -112,4 +116,38 @@ class EmailSender(EmailSenderInterface):
         )
         html_content = template.render(email=email, login_link=login_link)
         subject = "Your Password Has Been Successfully Reset"
+        await self._send_email(email, subject, html_content)
+
+    async def send_comment_reply_email(
+        self,
+        email: str,
+        replier_id: int,
+        movie_name: str,
+        reply_text: str
+    ) -> None:
+        template = self._env.get_template(
+            self._comment_reply_template_name
+        )
+        html_content = template.render(
+            movie_name=movie_name,
+            replier_id=replier_id,
+            reply_text=reply_text
+        )
+        subject = "Someone replied to your comment"
+        await self._send_email(email, subject, html_content)
+
+    async def send_comment_like_email(
+        self,
+        email: str,
+        liker_id: int,
+        movie_name: str,
+    ) -> None:
+        template = self._env.get_template(
+            self._comment_like_template_name
+        )
+        html_content = template.render(
+            movie_name=movie_name,
+            liker_id=liker_id,
+        )
+        subject = "Someone liked your comment"
         await self._send_email(email, subject, html_content)

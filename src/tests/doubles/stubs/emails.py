@@ -58,3 +58,38 @@ class StubEmailSender(EmailSenderInterface):
             login_link (str): The login link to include in the email.
         """
         return None
+
+    async def send_comment_reply_email(
+        self,
+        email: str,
+        replier_id: int,
+        movie_name: str,
+        reply_text: str
+    ) -> None:
+        """
+        Send an email asynchronously regarding a reply to an author's comment.
+
+        Arguments:
+        email (str): The recipient's email address.
+        replier_id (int): The ID of the user who replied
+        to the author's comment.
+        movie_name (str): Movie name.
+        reply_text (str): The text of the response to the comment.
+        """
+        return None
+
+    async def send_comment_like_email(
+        self,
+        email: str,
+        liker_id: int,
+        movie_name: str,
+    ) -> None:
+        """
+        Send an email asynchronously when someone likes an author's comment.
+
+        Arguments:
+        email (str): The recipient's email address.
+        liker_id (int): The ID of the user who liked the author's comment.
+        movie_name (str): Movie name.
+        """
+        return None
