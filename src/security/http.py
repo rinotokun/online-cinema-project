@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Request, HTTPException, status, Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +12,16 @@ from exceptions import BaseSecurityError
 from security.interfaces import JWTAuthManagerInterface
 
 
-def get_token(request: Request) -> str:
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_token(
+    request: Request,
+    _credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme)
+    ] = None,
+) -> str:
     authorization: str = request.headers.get("Authorization")
 
     if not authorization:
