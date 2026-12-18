@@ -39,6 +39,28 @@ from security.http import moderator_or_admin
 
 router = APIRouter()
 
+MOVIE_DETAIL_EXAMPLE = {
+    "id": 1,
+    "uuid": "6f1c1f0e-8f0b-4a53-9b0e-2f5e5b1a7c11",
+    "name": "Inception",
+    "year": 2010,
+    "time": 148,
+    "imdb": 8.8,
+    "votes": 2400000,
+    "meta_score": 74.0,
+    "gross": 292576195.0,
+    "description": (
+        "A thief who steals corporate secrets through dream-sharing "
+        "technology is given the task of planting an idea in a mind."
+    ),
+    "price": "4.99",
+    "certification": {"id": 1, "name": "PG-13"},
+    "genres": [{"id": 1, "name": "Action"}, {"id": 2, "name": "Sci-Fi"}],
+    "directors": [{"id": 1, "name": "Christopher Nolan"}],
+    "stars": [{"id": 1, "name": "Leonardo DiCaprio"}],
+    "avg_rating": 8.5,
+}
+
 
 async def get_obj_list(
     model: type[Base], data: list[int], db: AsyncSession
@@ -74,11 +96,27 @@ async def get_obj_list(
         "Create a new movie with certification, genres, stars, and "
         "directors. Accessible only to moderators or administrators. "
         "Prevents duplicate entries with the same name, release year, "
-        "and runtime."
+        "and runtime. The certification, genres, directors and stars are "
+        "passed as ids of existing records; at least one genre, director "
+        "and star is required. The response contains the full movie "
+        "details."
     ),
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(moderator_or_admin)],
     responses={
+        201: {
+            "description": "The movie has been created.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_created": {
+                            "summary": "New movie",
+                            "value": MOVIE_DETAIL_EXAMPLE,
+                        },
+                    },
+                },
+            },
+        },
         400: {
             "description": "Database error during movie creation",
             "content": {
@@ -229,9 +267,59 @@ async def create_movie(
             "database. Clients can specify the `page` number and the "
             "number of items per page using `per_page`. The response includes "
             "details about the movies, total pages, and total items, along "
-            "with links to the previous and next pages if applicable."
+            "with links to the previous and next pages if applicable. "
+            "Results can be filtered by year, minimum_imdb_rating and "
+            "genre_id, searched by a substring of the name, description, "
+            "stars and directors, and sorted by price, year or votes "
+            "(a minus sign means descending; the default is -votes). "
+            "per_page is limited to 20. A page outside the range gives "
+            "404. Public, no authentication required."
     ),
     responses={
+        200: {
+            "description": "A page of movies.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_page": {
+                            "summary": "First page of two",
+                            "value": {
+                                "movies": [
+                                    {
+                                        "id": 1,
+                                        "name": "Inception",
+                                        "year": 2010,
+                                        "votes": 2400000,
+                                        "description": (
+                                            "A thief who steals corporate "
+                                            "secrets through dream-sharing "
+                                            "technology."
+                                        ),
+                                    },
+                                    {
+                                        "id": 2,
+                                        "name": "The Prestige",
+                                        "year": 2006,
+                                        "votes": 1400000,
+                                        "description": (
+                                            "Two rival magicians fight "
+                                            "over a trick."
+                                        ),
+                                    },
+                                ],
+                                "prev_page": None,
+                                "next_page": (
+                                    "http://127.0.0.1:8000/api/v1/cinema/"
+                                    "movies/?page=2&per_page=2"
+                                ),
+                                "total_pages": 2,
+                                "total_items": 3,
+                            },
+                        },
+                    },
+                },
+            },
+        },
         404: {
             "description": "No movies found.",
             "content": {
@@ -284,9 +372,23 @@ async def get_movie_list(
         "certification, genres, directors and stars. The response also "
         "includes avg_rating: the average of user ratings rounded to one "
         "decimal place, or null if the movie has not been rated yet. If the "
-        "movie with the given ID is not found, a 404 error will be returned."
+        "movie with the given ID is not found, a 404 error will be returned. "
+        "Public, no authentication required."
     ),
     responses={
+        200: {
+            "description": "The movie details.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_details": {
+                            "summary": "Movie with its relations",
+                            "value": MOVIE_DETAIL_EXAMPLE,
+                        },
+                    },
+                },
+            },
+        },
         404: {
             "description": "Movie not found.",
             "content": {
@@ -340,9 +442,26 @@ async def get_movie_by_id(
         "Partially update an existing movie by ID, including its "
         "certification, genres, directors, and stars. Prevents "
         "duplicate entries with the same name, release year, and "
-        "runtime."
+        "runtime. Only the fields present in the body are changed; a "
+        "non-empty list of genres, directors or stars replaces the "
+        "current one. Accessible only to moderators or administrators."
     ),
     responses={
+        200: {
+            "description": "The movie has been updated.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_updated": {
+                            "summary": "Movie updated",
+                            "value": {
+                                "detail": "Movie updated successfully.",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         403: FORBIDDEN_RESPONSE,
         404: {
@@ -528,7 +647,8 @@ async def update_movie(
     description=(
             "Delete a specific movie from the database by its unique ID. "
             "If the movie exists, it will be deleted. If it "
-            "does not exist, a 404 error will be returned."
+            "does not exist, a 404 error will be returned. Accessible "
+            "only to moderators or administrators."
     ),
     responses={
         204: {
@@ -578,6 +698,19 @@ async def delete_movie(
         "moderators or administrators. Prevents duplicate genre names."
     ),
     responses={
+        201: {
+            "description": "The genre has been created.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "genre_created": {
+                            "summary": "New genre",
+                            "value": {"id": 1, "name": "Action"},
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         403: FORBIDDEN_RESPONSE,
         409: {
@@ -660,6 +793,19 @@ async def create_genre(
         "names."
     ),
     responses={
+        200: {
+            "description": "The genre has been renamed.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "genre_updated": {
+                            "summary": "Renamed genre",
+                            "value": {"id": 1, "name": "Sci-Fi"},
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         403: FORBIDDEN_RESPONSE,
         404: {
@@ -853,9 +999,35 @@ async def delete_genre(
     description=(
         "Returns all genres sorted alphabetically by name along with the "
         "total count of associated movies. Raises 404 when no genres "
-        "exist."
+        "exist. Public, no authentication required."
     ),
     responses={
+        200: {
+            "description": "All genres with their movie counts.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "genre_list": {
+                            "summary": "Genres by name",
+                            "value": {
+                                "genres": [
+                                    {
+                                        "id": 1,
+                                        "name": "Action",
+                                        "total_movies": 12,
+                                    },
+                                    {
+                                        "id": 2,
+                                        "name": "Sci-Fi",
+                                        "total_movies": 7,
+                                    },
+                                ],
+                            },
+                        },
+                    },
+                },
+            },
+        },
         404: {
             "description": "No genres found in the database.",
             "content": {
@@ -914,6 +1086,19 @@ async def get_genre_list(
         "moderators or administrators. Prevents duplicate star names."
     ),
     responses={
+        201: {
+            "description": "The star has been created.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "star_created": {
+                            "summary": "New star",
+                            "value": {"id": 1, "name": "Leonardo DiCaprio"},
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         403: FORBIDDEN_RESPONSE,
         409: {
@@ -991,9 +1176,28 @@ async def create_star(
     summary="Get list of stars",
     description=(
         "Retrieve all available stars from the database and return them "
-        "as a StarListSchema response."
+        "as a StarListSchema response. Raises 404 when no stars exist. "
+        "Public, no authentication required."
     ),
     responses={
+        200: {
+            "description": "All stars.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "star_list": {
+                            "summary": "Stars",
+                            "value": {
+                                "stars": [
+                                    {"id": 1, "name": "Leonardo DiCaprio"},
+                                    {"id": 2, "name": "Christian Bale"},
+                                ],
+                            },
+                        },
+                    },
+                },
+            },
+        },
         404: {
             "description": "No stars found",
             "content": {
@@ -1039,6 +1243,19 @@ async def get_stars_list(
         "names."
     ),
     responses={
+        200: {
+            "description": "The star has been renamed.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "star_updated": {
+                            "summary": "Renamed star",
+                            "value": {"id": 2, "name": "Christian Bale"},
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         403: FORBIDDEN_RESPONSE,
         404: {
@@ -1236,6 +1453,19 @@ async def delete_star(
         "moderators or administrators. Prevents duplicate directors names."
     ),
     responses={
+        201: {
+            "description": "The director has been created.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "director_created": {
+                            "summary": "New director",
+                            "value": {"id": 1, "name": "Christopher Nolan"},
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         403: FORBIDDEN_RESPONSE,
         409: {
@@ -1314,9 +1544,28 @@ async def create_director(
     summary="Get list of directors",
     description=(
         "Retrieve all available directors from the database"
-        " and return them as a DirectorListSchema response."
+        " and return them as a DirectorListSchema response. Raises 404 "
+        "when no directors exist. Public, no authentication required."
     ),
     responses={
+        200: {
+            "description": "All directors.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "director_list": {
+                            "summary": "Directors",
+                            "value": {
+                                "directors": [
+                                    {"id": 1, "name": "Christopher Nolan"},
+                                    {"id": 2, "name": "Denis Villeneuve"},
+                                ],
+                            },
+                        },
+                    },
+                },
+            },
+        },
         404: {
             "description": "No directors found",
             "content": {
@@ -1365,6 +1614,19 @@ async def get_directors_list(
         " director names."
     ),
     responses={
+        200: {
+            "description": "The director has been renamed.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "director_updated": {
+                            "summary": "Renamed director",
+                            "value": {"id": 2, "name": "Denis Villeneuve"},
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         403: FORBIDDEN_RESPONSE,
         404: {

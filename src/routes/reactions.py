@@ -31,9 +31,34 @@ router = APIRouter()
     description=(
         "Sets a reaction for the specified movie, updates it if "
         "different, or removes it if the same reaction is sent again. "
-        "Requires an authenticated active user."
+        "The reaction is like or dislike; a user has at most one reaction "
+        "per movie. The response shows the resulting reaction, or null "
+        "when it was removed. Requires an authenticated active user."
     ),
     responses={
+        200: {
+            "description": "The resulting state of the reaction.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "reaction_set": {
+                            "summary": "Reaction set or changed",
+                            "value": {
+                                "reaction": "like",
+                                "message": "You liked this movie.",
+                            },
+                        },
+                        "reaction_removed": {
+                            "summary": "Same reaction sent again",
+                            "value": {
+                                "reaction": None,
+                                "message": "You removed your reaction.",
+                            },
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         404: {
             "description": "Movie not found.",
@@ -135,10 +160,25 @@ async def toggle_reaction(
     summary="Set or update movie rating",
     description=(
         "Creates a new rating (1-10) for the specified movie or "
-        "updates the current user's existing rating. Requires an "
+        "updates the current user's existing rating. The rating is an "
+        "integer from 1 to 10, anything else is rejected with 422. The "
+        "average rating is shown in the movie details. Requires an "
         "authenticated active user."
     ),
     responses={
+        200: {
+            "description": "The rating has been saved.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "movie_rated": {
+                            "summary": "Rating saved",
+                            "value": {"message": "You rated this movie 9."},
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         404: {
             "description": "Movie not found.",

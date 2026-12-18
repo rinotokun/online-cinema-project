@@ -217,6 +217,42 @@ async def delete_favorite_movie(
         "Requires an authenticated active user."
     ),
     responses={
+        200: {
+            "description": "A page of the user's favorite movies.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "favorite_page": {
+                            "summary": "Second page of three",
+                            "value": {
+                                "movies": [
+                                    {
+                                        "id": 2,
+                                        "name": "The Prestige",
+                                        "year": 2006,
+                                        "votes": 1400000,
+                                        "description": (
+                                            "Two rival magicians fight "
+                                            "over a trick."
+                                        ),
+                                    },
+                                ],
+                                "prev_page": (
+                                    "http://127.0.0.1:8000/api/v1/"
+                                    "favorites/movies/?page=1&per_page=1"
+                                ),
+                                "next_page": (
+                                    "http://127.0.0.1:8000/api/v1/"
+                                    "favorites/movies/?page=3&per_page=1"
+                                ),
+                                "total_pages": 3,
+                                "total_items": 3,
+                            },
+                        },
+                    },
+                },
+            },
+        },
         401: UNAUTHORIZED_RESPONSE,
         404: {
             "description": (
