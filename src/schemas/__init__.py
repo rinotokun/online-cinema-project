@@ -42,4 +42,6 @@ from schemas.reactions import (
 from schemas.comments import (
     CommentRequestSchema,
     CommentResponseSchema,
+    CommentListItemSchema,
+    CommentListResponseSchema,
 )

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Optional, List
 
 from pydantic import (
     BaseModel,
@@ -27,6 +27,22 @@ class CommentResponseSchema(CommentRequestSchema):
     user_id: int
     movie_id: int
     parent_id: Optional[int] = None
+
+    model_config = {
+        "from_attributes": True
+    }
+
+
+class CommentListItemSchema(CommentResponseSchema):
+    total_replies: int
+
+
+class CommentListResponseSchema(BaseModel):
+    comments: List[CommentListItemSchema]
+    prev_page: Optional[str]
+    next_page: Optional[str]
+    total_pages: int
+    total_items: int
 
     model_config = {
         "from_attributes": True
