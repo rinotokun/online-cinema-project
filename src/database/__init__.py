@@ -19,6 +19,7 @@ from database.models.movies import (
     ReactionEnum,
     ReactionModel,
     RatingModel,
+    FavoriteMovieModel,
 )
 from database.validators import accounts as accounts_validators
 
